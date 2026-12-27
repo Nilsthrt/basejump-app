@@ -159,7 +159,7 @@ function openItem(id, host, close, type) {
     }).join("");
     const left = all.filter(f => item[f.key] == null).length,
       sides = item.type === "rig" ? solid() ? [["Voile"], ["Harnais"]] : views(item, canopy(item.colors)) : null, name = (key, word) => `<button type="button" data-key="${key}"${item[key] ? "" : ' class="void"'}><span>${word}</span><b>${item[key] ? safe(item[key]) : "+ Nom"}</b></button>`;
-    box.innerHTML = `${head}<div class="stage">${sides ? model ? model.known ? "" : '<p class="hint">Fais-la tourner du doigt</p>' : picture(sides[view][1], "gear-art") : drawing(item)}</div>
+    box.innerHTML = `${head}<div class="stage">${sides ? model ? model.known ? "" : '<p class="hint">Fais tourner, pince pour zoomer</p>' : picture(sides[view][1], "gear-art") : drawing(item)}</div>
       ${sides ? `<div class="sides" role="group" aria-label="Vue">${sides.map(([word], i) => `<button type="button" data-view="${i}" aria-pressed="${i === view}">${word}</button>`).join("")}</div>
       <button type="button" class="tag" data-key="number">Équipement ${label(item)}</button><div class="names">${name("canopy", "Voile")}${name("container", "Harnais")}</div>`
       : `<button type="button" data-key="name"><h1>${safe(label(item) || TYPES[item.type].title)}</h1></button><p class="soft">${TYPES[item.type].title}</p>`}
