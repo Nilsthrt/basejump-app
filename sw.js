@@ -1,7 +1,7 @@
 // Augmenter le numéro à chaque mise en ligne, et lister tout nouveau fichier.
 const PREFIX = "basejump-";
-const CACHE = PREFIX + "v28";
-const FILES = ["./", "./index.html", "./manifest.json", "./css/app.css", "./js/app.js", "./js/sections.js", "./js/scenes.js", "./js/store.js", "./js/search.js", "./js/jumper.js", "./js/champs.js", "./js/saut.js", "./js/materiel.js", "./js/messpots.js", "./js/dessins.js", "./js/trois.js", "./js/map.js", "./js/curseurs.js", "./js/fiche.js", "./js/details.js", "./js/spots.js", "./data/world.json",
+const CACHE = PREFIX + "v29";
+const FILES = ["./", "./index.html", "./manifest.json", "./css/app.css", "./js/app.js", "./js/sections.js", "./js/scenes.js", "./js/store.js", "./js/search.js", "./js/jumper.js", "./js/champs.js", "./js/saut.js", "./js/materiel.js", "./js/messpots.js", "./js/dessins.js", "./js/trois.js", "./js/map.js", "./js/detail.js", "./js/curseurs.js", "./js/fiche.js", "./js/details.js", "./js/spots.js", "./data/world.json",
   "./icons/base-180.png", "./icons/base-192.png", "./icons/base-512.png"];
 
 self.addEventListener("install", event => event.waitUntil(
@@ -13,10 +13,10 @@ self.addEventListener("install", event => event.waitUntil(
 
 self.addEventListener("message", event => { if (event.data === "activer") self.skipWaiting(); });
 
-// Ne supprime que ses propres caches : HÉRITAGE partage le même domaine.
+// Ne supprime que ses anciennes versions : les tuiles de la carte restent, et HÉRITAGE partage le même domaine.
 self.addEventListener("activate", event => event.waitUntil(
   caches.keys().then(keys => Promise.all(keys
-    .filter(key => key.startsWith(PREFIX) && key !== CACHE).map(key => caches.delete(key))))
+    .filter(key => key.startsWith(PREFIX + "v") && key !== CACHE).map(key => caches.delete(key))))
     .then(() => self.clients.claim())));
 
 // Copie locale d'abord : l'app s'ouvre tout de suite, même sans réseau.

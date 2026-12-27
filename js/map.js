@@ -4,6 +4,7 @@ import { spots, statuses } from "./spots.js";
 import { objects } from "./sections.js";
 import { hasFiche, openFiche } from "./fiche.js";
 import { mark } from "./curseurs.js";
+import { detailMap, inZone, DEEPEST } from "./detail.js";
 import { jumpedPlaces, pinPlace, openList } from "./messpots.js";
 import { openJump } from "./saut.js";
 import { overlay, edit, safe, day, arrow } from "./champs.js";
@@ -79,14 +80,21 @@ export function spotsMap(root) {
   root.innerHTML = `<div class="types" role="group" aria-label="Type de spot">${objects.map(o =>
       `<button type="button" data-letter="${o.letter}" aria-pressed="false" aria-label="${o.title}">${o.letter}</button>`).join("")}</div>
     <div class="map"><canvas role="img" aria-label="Carte du monde des spots"></canvas>
-      <div class="zoom"><button type="button" data-zoom="0" aria-label="Voir le monde entier"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></g></svg></button><button type="button" data-zoom="2" aria-label="Zoomer">+</button><button type="button" data-zoom="0.5" aria-label="Dézoomer">−</button></div></div>
+      <div class="zoom"><button type="button" data-zoom="0" aria-label="Voir le monde entier"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></g></svg></button><button type="button" data-zoom="2" aria-label="Zoomer">+</button><button type="button" data-zoom="0.5" aria-label="Dézoomer">−</button></div><a class="credit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap, OpenMapTiles, OpenFreeMap. Relief : Mapzen, EU-DEM, SRTM</a></div>
     <div class="sheet" aria-live="polite"></div>`;
   const canvas = root.querySelector("canvas"), sheet = root.querySelector(".sheet"), ctx = canvas.getContext("2d");
   const css = getComputedStyle(document.documentElement), color = name => css.getPropertyValue(name).trim();
+  const fingers = new Map();
   let W = 0, H = 0, view = null, letter = null, chosen = null, groups = [], frame = 0, flight = null, glide = null;
   // `own` : les lieux où Nils a sauté, ou null pour voir tous les sites. `placing` : celui qu'il est en train de placer.
   let own = null, lost = 0, placing = null, only = false;
   try { only = localStorage.getItem("basejump:carte") === "miens"; } catch {}
+  let stirred = 0;
+  const detail = detailMap(later => request(later)), credit = root.querySelector(".credit");
+  // Couleurs de la carte détaillée. La mer garde celle du ciel, l'eau douce devient bleue pour se repérer.
+  const look = night => night
+    ? { key: "nuit", land: "#54203f", sea: "#3a1230", water: "#3f7f9c", wood: "#1d2f2a", woodAlpha: 0.38, ice: "#cfd9e6", ink: "#ffd9a0", edge: "#260a20", road: "#c79a80", main: "#f4633a", shade: 0.85 }
+    : { key: "jour", land: "#ffb469", sea: "#ffd9a0", water: "#4f97b4", wood: "#7d8a3a", woodAlpha: 0.3, ice: "#fffaf0", ink: "#3a1230", edge: "#8a4a32", road: "#fff6e6", main: "#f4633a", shade: 0.8 };
   function refresh() {
     own = null;
     if (only) { const found = jumpedPlaces(spots); lost = found.lost; own = found.list.map(q => q.lat == null ? q : { ...q, x: px(q.lon), y: py(q.lat) }); }
@@ -95,9 +103,11 @@ export function spotsMap(root) {
   const seen = () => (own ? own.filter(q => q.x != null && q !== placing && q.name !== placing?.name) : places).filter(q => !letter || q.letter === letter);
   const sauts = n => `${n} saut${n > 1 ? "s" : ""}`, total = list => list.reduce((n, q) => n + q.jumps.length, 0);
 
+  // Très près seulement là où la carte est détaillée.
+  const most = (x, y) => inZone(x, y) ? DEEPEST : MAX;
   const least = () => W; // le monde entier tient dans la largeur
   function settle(v) {
-    v.k = clamp(v.k, least(), MAX);
+    v.k = clamp(v.k, least(), most(v.x, v.y));
     const hx = W / 2 / v.k, hy = H / 2 / v.k;
     v.x = clamp(v.x, hx, 1 - hx); v.y = hy * 2 >= SOUTH - NORTH ? (NORTH + SOUTH) / 2 : clamp(v.y, NORTH + hy, SOUTH - hy);
     return v;
@@ -120,14 +130,21 @@ export function spotsMap(root) {
       if (Math.hypot(glide.x, glide.y) > 0.3) request(); else glide = null;
     }
     const dpr = canvas.width / W, { x, y, k } = view, ink = color("--ink"), sky = color("--sky");
+    const calm = !flight && !glide && !fingers.size && now - stirred > 110;
+    if (!calm) request(120);
     const left = x - W / 2 / k, top = y - H / 2 / k, right = x + W / 2 / k, bottom = y + H / 2 / k;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = sky; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const night = document.documentElement.dataset.mode === "nuit", fine = detail.active(view) && detail.paint(ctx, view, W, H, dpr, look(night), calm);
+    if (!fine?.whole || !fine.any || !inZone(left, top) || !inZone(right, bottom)) {
     ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - x * k), dpr * (H / 2 - y * k));
     ctx.fillStyle = color("--hills");
     for (const c of world.countries) if (c.box[0] < right && c.box[2] > left && c.box[1] < bottom && c.box[3] > top) ctx.fill(c.path);
     ctx.fillStyle = sky; ctx.fill(world.lakes);
     ctx.strokeStyle = sky; ctx.lineWidth = clamp(k / 4000, 0.6, 1.8) / k; ctx.lineJoin = "round"; ctx.stroke(world.borders);
+    if (fine?.any) detail.paint(ctx, view, W, H, dpr, look(night), calm);
+    }
+    credit.hidden = !fine?.any;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Regrouper les spots trop proches à l'écran.
@@ -151,24 +168,40 @@ export function spotsMap(root) {
       }
     }
     const taken = groups.map(g => own ? [g.sx - 22, g.sy - 46, g.sx + 26, g.sy + 5] : [g.sx - 17, g.sy - 17, g.sx + 17, g.sy + 17]);
-    const label = (text, lx, ly, font, alpha) => {
+    const label = (text, lx, ly, font, alpha, halo) => {
       ctx.font = font;
       const w = ctx.measureText(text).width / 2 + 3, zone = [lx - w, ly - 9, lx + w, ly + 9];
       if (zone[0] < 2 || zone[2] > W - 2 || zone[1] < 0 || zone[3] > H) return;
       if (taken.some(t => t[0] < zone[2] && t[2] > zone[0] && t[1] < zone[3] && t[3] > zone[1])) return;
-      taken.push(zone); ctx.globalAlpha = alpha; ctx.fillText(text, lx, ly); ctx.globalAlpha = 1;
+      taken.push(zone); ctx.globalAlpha = alpha; if (halo) { ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.strokeText(text, lx, ly); } ctx.fillText(text, lx, ly); ctx.globalAlpha = 1;
     };
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = ink;
     const family = getComputedStyle(document.body).fontFamily;
     for (const g of groups) if (g.list.length === 1 && k > (own ? 2500 : 5500)) label(g.list[0].name, g.sx, g.sy + (own ? 16 : 25), `700 13px ${family}`, 1);
-    if (k > 5000) for (const [name, lat, lon] of CITIES) {
+    // Noms de la carte détaillée : villes, villages, puis sommets avec leur altitude.
+    if (fine?.any) {
+      const styles = { country: [700, 14, 0.5], city: [700, 15, 1], town: [600, 14, 0.95], village: [500, 13, 0.9], peak: [600, 11.5, 0.9], lake: [500, 12, 0.8] }, zoom = Math.log2(k / 512);
+      ctx.lineJoin = "round"; let count = 0;
+      for (const n of fine.names) {
+        if (count > 46) break;
+        if (n.kind === "country" && zoom > 7 || n.kind === "village" && zoom < 9.4 || n.kind === "town" && zoom < 7.4 || n.kind === "peak" && zoom < 10 || n.kind === "lake" && zoom < 9.5 || !styles[n.kind] && zoom < 12.4) continue;
+        const [cx, cy] = toScreen(n);
+        if (cx < 0 || cy < 0 || cx > W || cy > H) continue;
+        const [weight, size, alpha] = styles[n.kind] ?? [500, 12, 0.8], peak = n.kind === "peak", before = taken.length, halo = ctx.strokeStyle = night ? "#4a1c3c" : "#ffcb8c";
+        label(n.text, cx, cy + (peak ? 11 : 0), `${weight} ${size}px ${family}`, alpha, halo);
+        if (taken.length === before) continue;
+        count++;
+        if (peak) { ctx.beginPath(); ctx.moveTo(cx - 4, cy + 3); ctx.lineTo(cx, cy - 4); ctx.lineTo(cx + 4, cy + 3); ctx.closePath(); ctx.fill(); if (n.high && zoom > 11) label(`${n.high.toLocaleString("fr-FR")} m`, cx, cy + 24, `500 11px ${family}`, 0.8, halo); }
+      }
+    }
+    if (!fine?.any && k > 5000) for (const [name, lat, lon] of CITIES) {
       const [cx, cy] = toScreen({ x: px(lon), y: py(lat) });
       if (cx < 0 || cy < 0 || cx > W || cy > H) continue;
       const before = taken.length;
       label(name, cx, cy + 11, `500 12px ${family}`, 0.75);
       if (taken.length > before) { ctx.globalAlpha = 0.75; ctx.beginPath(); ctx.arc(cx, cy, 2, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
     }
-    for (const c of world.countries) {
+    if (!fine?.any) for (const c of world.countries) {
       if ((c.box[2] - c.box[0]) * k < c.name.length * 7 + 10 || c.rank > 2 + Math.log2(k / 500)) continue;
       const [cx, cy] = toScreen(c); label(c.name, cx, cy, `600 13px ${family}`, 0.55);
     }
@@ -179,7 +212,11 @@ export function spotsMap(root) {
         const same = new Set(g.list.map(q => q.letter)).size === 1;
         ctx.globalAlpha = placing ? 0.45 : 1; mark(ctx, g.sx, g.sy, pen(same ? g.list[0] : null, total(g.list))); ctx.globalAlpha = 1;
       }
-      if (placing) mark(ctx, W / 2, H / 2, pen(placing, 0));
+      if (placing) {
+        mark(ctx, W / 2, H / 2, pen(placing, 0));
+        const high = detail.altitude(view.x, view.y), out = sheet.querySelector(".high");
+        if (out) out.textContent = high === null ? "" : `Altitude ici : environ ${high.toLocaleString("fr-FR")} m`;
+      }
       return;
     }
     for (const g of groups) {
@@ -196,7 +233,12 @@ export function spotsMap(root) {
       if (one?.status === "no") { ctx.beginPath(); ctx.moveTo(g.sx - 8.5, g.sy + 8.5); ctx.lineTo(g.sx + 8.5, g.sy - 8.5); ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.stroke(); }
     }
   }
-  function request() { frame ||= requestAnimationFrame(draw); }
+  // `later` : redessiner dans quelques millisecondes, quand le geste est fini ou qu'une tuile peut être redemandée.
+  let wake = 0;
+  function request(later) {
+    if (later > 0) { clearTimeout(wake); wake = setTimeout(() => request(), later); return; }
+    frame ||= requestAnimationFrame(draw);
+  }
   function fly(to) {
     glide = null; to = settle({ ...to });
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) view = to;
@@ -243,10 +285,10 @@ export function spotsMap(root) {
   }
   // Placer un spot : la carte glisse sous le curseur, qui reste au milieu.
   function put(q, message = "") {
-    if (placing !== q) { placing = q; chosen = null; fly(q.x != null ? { k: Math.max(view.k, 40000), x: q.x, y: q.y } : { k: 5200, x: px(2.6), y: py(46.4) }); }
-    sheet.innerHTML = `<button type="button" class="close" aria-label="Annuler">×</button><h2>${safe(q.name)}</h2><p class="note">Glisse et zoome pour amener le spot sous le curseur.</p>
+    if (placing !== q) { placing = q; chosen = null; fly(q.x != null ? { k: Math.max(view.k, 900000), x: q.x, y: q.y } : { k: 5200, x: px(2.6), y: py(46.4) }); }
+    sheet.innerHTML = `<button type="button" class="close" aria-label="Annuler">×</button><h2>${safe(q.name)}</h2><p class="note">Glisse et zoome pour amener le spot sous le curseur.</p><p class="high"></p>
       <p class="links"><button type="button" class="line" data-me>Ma position</button><button type="button" class="line" data-point>Coordonnées</button></p><p class="wrong" role="alert">${message}</p><button type="button" class="keep">Placer ici</button>`;
-    const go = (lat, lon) => { fly({ k: 150000, x: px(lon), y: py(lat) }); };
+    const go = (lat, lon) => { fly({ k: 3000000, x: px(lon), y: py(lat) }); };
     sheet.querySelector("[data-me]").onclick = () => {
       if (!navigator.geolocation) return put(q, "Position indisponible sur ce téléphone.");
       put(q, "Recherche de ta position…");
@@ -299,12 +341,11 @@ export function spotsMap(root) {
   });
 
   // Gestes : glisser, pincer, toucher, toucher deux fois.
-  const fingers = new Map();
   let moved = 0, pinched = false, lastTap = 0, speed = { x: 0, y: 0, t: 0 };
   const local = event => { const r = canvas.getBoundingClientRect(); return [event.clientX - r.left, event.clientY - r.top]; };
   const zoomAt = (sx, sy, k) => {
     const wx = view.x + (sx - W / 2) / view.k, wy = view.y + (sy - H / 2) / view.k;
-    k = clamp(k, least(), MAX);
+    k = clamp(k, least(), most(wx, wy));
     return { k, x: wx - (sx - W / 2) / k, y: wy - (sy - H / 2) / k };
   };
   canvas.addEventListener("pointerdown", event => {
@@ -321,6 +362,7 @@ export function spotsMap(root) {
     const a = mid(before), b = mid(after);
     moved += Math.hypot(now[0] - was[0], now[1] - was[1]);
     if (moved < 6) { fingers.set(event.pointerId, now); return; }
+    stirred = performance.now();
     if (after.length > 1) {
       const gap = list => Math.hypot(list[0][0] - list[1][0], list[0][1] - list[1][1]);
       view = zoomAt(a[0], a[1], view.k * gap(after) / Math.max(1, gap(before)));
@@ -345,7 +387,7 @@ export function spotsMap(root) {
   };
   canvas.addEventListener("pointerup", lift);
   canvas.addEventListener("pointercancel", lift);
-  canvas.addEventListener("wheel", event => { event.preventDefault(); if (view) { view = settle(zoomAt(...local(event), view.k * Math.exp(-event.deltaY / 300))); request(); } }, { passive: false });
+  canvas.addEventListener("wheel", event => { event.preventDefault(); if (view) { stirred = performance.now(); view = settle(zoomAt(...local(event), view.k * Math.exp(-event.deltaY / 300))); request(); } }, { passive: false });
 
   const size = new ResizeObserver(() => {
     if (!canvas.isConnected) return size.disconnect();
