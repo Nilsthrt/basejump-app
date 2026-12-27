@@ -1,8 +1,10 @@
-// Fiche d'un saut : la grille du carnet papier. Toucher une case ouvre son champ.
+// Fiche d'un saut : les données du carnet papier, sous le décor de sa catégorie. Tout se modifie en le touchant.
 import { kinds } from "./sections.js";
 import { load, save } from "./store.js";
 import { spots } from "./spots.js";
 import { details } from "./details.js";
+import { scenes } from "./scenes.js";
+import { addJumper } from "./jumper.js";
 
 export const safe = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export const plain = text => String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -25,29 +27,28 @@ const known = spots.flatMap(s => {
   return exits.map(e => ({ name: exits.length > 1 || e.name !== s.name ? `${s.name}, ${e.name}` : s.name, object, height: e.wall }));
 });
 
-// Les cases, dans l'ordre du carnet. `w` : largeur sur 6 colonnes.
+// Les données du carnet papier. `zone` : tête, grands chiffres, détails ou notes.
 const FIELDS = [
-  { key: "number", name: "Saut n°", w: 2, type: "number", show: j => j.number },
-  { key: "date", name: "Date", w: 2, type: "date", show: j => j.date && day(j.date) },
-  { key: "object", name: "Catégorie", w: 2, type: "kind", show: j => j.object && kinds.find(k => k.id === j.object).title },
-  { key: "gear", name: "Matériel", w: 2, type: "text", hint: "#1", keep: true },
-  { key: "extras", name: "Accessoires", w: 4, type: "text", hint: "Snatch 36", keep: true },
-  { totals: true },
-  { key: "height", name: "Hauteur", w: 1, type: "metres", show: j => j.height && `${fr(j.height)} m` },
-  { key: "place", name: "Localisation", w: 6, type: "place", hint: "Spot de la carte ou autre lieu" },
-  { key: "time", name: "Temps de chute", w: 2, type: "duration", show: j => j.time != null && duration(j.time) },
-  { key: "wind", name: "Vent", w: 2, type: "wind", show: j => j.wind && wind(j.wind) },
-  { key: "opening", name: "Ouverture", w: 2, type: "text", quick: ["Axée", "Décalée à gauche", "Décalée à droite", "180°"], hint: "Axée" },
-  { key: "landing", name: "Posé", w: 2, type: "text", hint: "Lieu du posé" },
-  { key: "suit", name: "Vêtement", w: 2, type: "text", hint: "Tenue portée", keep: true },
-  { key: "friends", name: "Amis", w: 2, type: "text", many: true, hint: "Prénoms, séparés par des virgules" },
-  { key: "notes", name: "Description", w: 6, type: "long", big: true },
+  { key: "number", name: "Saut n°", zone: "tete", type: "number" },
+  { key: "date", name: "Date", zone: "tete", type: "date" },
+  { key: "object", name: "Catégorie", zone: "tete", type: "kind" },
+  { key: "place", name: "Localisation", zone: "tete", type: "place", hint: "Spot ou autre lieu" },
+  { key: "height", name: "Hauteur", zone: "chiffres", type: "metres", show: j => j.height && `${fr(j.height)}<small>m</small>` },
+  { key: "time", name: "Chute", zone: "chiffres", type: "duration", show: j => j.time != null && duration(j.time).replace(/ (min|s)/g, "<small>$1</small>") },
+  { key: "wind", name: "Vent", zone: "chiffres", type: "wind", show: j => j.wind && `${wind(j.wind).replace(" km/h", "")}<small>km/h</small>` },
+  { key: "opening", name: "Ouverture", zone: "details", type: "text", quick: ["Axée", "Décalée à gauche", "Décalée à droite", "180°"], hint: "Axée" },
+  { key: "landing", name: "Posé", zone: "details", type: "text", hint: "Lieu du posé" },
+  { key: "gear", name: "Matériel", zone: "details", type: "text", hint: "#1", keep: true },
+  { key: "extras", name: "Accessoires", zone: "details", type: "text", hint: "Snatch 36", keep: true },
+  { key: "suit", name: "Vêtement", zone: "details", type: "text", hint: "Tenue portée", keep: true },
+  { key: "friends", name: "Amis", zone: "details", type: "text", many: true, hint: "Prénoms, avec des virgules" },
+  { key: "notes", name: "Description", zone: "notes", type: "long" },
 ];
 
 // Totaux par type jusqu'à ce saut compris, comme dans le carnet.
 function totals(jump, jumps) {
   const all = [...jumps.filter(j => j.id !== jump.id), jump].filter(j => j.number <= jump.number);
-  return kinds.map(k => `<div class="cell total" style="--w:1"><span>${k.letter}</span><b>${all.filter(j => j.object === k.id).length}</b></div>`).join("");
+  return `<p class="totals" aria-label="Totaux à ce saut">${kinds.map(k => `<span${k.id === jump.object ? ' class="on"' : ""}>${k.letter} <b>${all.filter(j => j.object === k.id).length}</b></span>`).join("")}</p>`;
 }
 
 function overlay(host, name, html) {
@@ -150,6 +151,7 @@ export function openJump(id, host, { object, close } = {}) {
     : data.jumps.find(j => j.id === id);
   let changed = false, touched = false, sure = false;
   const { box, end } = overlay(host, "saut", "");
+  const theme = document.querySelector('meta[name="theme-color"]'), plainTheme = theme.content;
 
   function store(next) {
     const now = load(), at = now.jumps.findIndex(j => j.id === jump.id);
@@ -158,21 +160,43 @@ export function openJump(id, host, { object, close } = {}) {
     data.jumps = now.jumps;
     return changed = true;
   }
-  function draw(message = "") {
-    const cells = FIELDS.map((f, i) => {
-      if (f.totals) return totals(jump, data.jumps);
-      const text = f.show ? f.show(jump) : jump[f.key];
-      return `<button type="button" class="cell${f.big ? " big" : ""}" style="--w:${f.w}" data-field="${i}"><span>${f.name}</span><b>${text || text === 0 ? safe(text) : ""}</b></button>`;
-    }).join("");
-    box.innerHTML = `<div class="top"><button type="button" class="back">${arrow}Retour</button>${fresh ? "" : `<button type="button" class="drop" data-delete>${sure ? "Oui, supprimer" : "Supprimer"}</button>`}</div>
-      <h1>Saut ${jump.number}</h1><div class="grid">${cells}</div>
-      <p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer le saut</button>' : ""}`;
+  box.classList.toggle("fresh", fresh);
+  box.innerHTML = '<div class="hero"></div><div class="body"></div>';
+  let scenery;
+  // Le décor de la catégorie, le même que sur sa page. Redessiné seulement si elle change.
+  function hero() {
+    const scene = scenes[jump.object], top = box.querySelector(".hero");
+    if (scenery !== jump.object || !top.children.length) {
+      scenery = jump.object;
+      top.style.cssText = scene ? `--sky:${scene.bg};--ink:${scene.ink}` : "";
+      top.innerHTML = `<div class="top"></div>${jump.object ? "" : `<div class="pick" role="group" aria-label="Catégorie">${kinds.map(k => `<button type="button" data-pick="${k.id}" aria-label="${k.title}">${k.letter}</button>`).join("")}</div>`}${scene ? `<svg class="decor" viewBox="0 232 390 190" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
+      top.classList.toggle("bare", !scene);
+      if (scene) addJumper(top.querySelector("svg"), scene.jumper, null);
+      theme.content = scene?.bg ?? plainTheme;
+    }
+    top.querySelector(".top").innerHTML = `<button type="button" class="back">${arrow}Retour</button>${fresh ? "" : `<button type="button" class="drop" data-delete>${sure ? "Oui, supprimer" : "Supprimer"}</button>`}`;
   }
-  const leave = () => { end(); close?.(changed); };
+  function draw(message = "") {
+    hero();
+    const at = key => FIELDS.findIndex(f => f.key === key);
+    const zone = name => FIELDS.map((f, i) => {
+      if (f.zone !== name) return "";
+      const value = f.show ? f.show(jump) : jump[f.key] && safe(jump[f.key]);
+      return `<button type="button" data-field="${i}"${value ? `><b>${value}</b><span>${f.name}</span>` : ` class="void"><b>+ ${f.name}</b>`}</button>`;
+    }).join("");
+    const kind = kinds.find(k => k.id === jump.object);
+    box.querySelector(".body").innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut ${jump.number}</h1></button><button type="button" data-field="${at("date")}">${jump.date ? day(jump.date) : "Date"}</button></div>
+      <div class="where"><button type="button" class="spot${jump.place ? "" : " void"}" data-field="${at("place")}">${jump.place ? safe(jump.place) : "Ajouter le lieu"}</button><button type="button" class="kind" data-field="${at("object")}">${kind?.title ?? ""}</button></div>
+      <div class="figures">${zone("chiffres")}</div><div class="facts">${zone("details")}</div>
+      <button type="button" class="story${jump.notes ? "" : " void"}" data-field="${at("notes")}">${jump.notes ? safe(jump.notes) : "Ajouter une description"}</button>
+      <p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer le saut</button>' : totals(jump, data.jumps)}`;
+  }
+  const leave = () => { theme.content = plainTheme; end(); close?.(changed); };
   box.addEventListener("click", event => {
     const b = event.target.closest("button");
     if (!b) return;
-    if (b.dataset.field) {
+    if (b.dataset.pick) { jump = { ...jump, object: b.dataset.pick }; touched = true; draw(); }
+    else if (b.dataset.field) {
       sure = false;
       const key = b.dataset.field;
       edit(FIELDS[key], jump, data.jumps, host, change => {
