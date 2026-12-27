@@ -122,7 +122,7 @@ function images(item) {
   g.setTransform(k, 0, 0, k, (348 - 420.5) * k, -109.5 * k); g.fillStyle = ink; g.fillRect(420.5, 100, 368, 620);
   g.strokeStyle = GREY; g.lineWidth = 2;
   for (let i = 0; i < 6; i++) for (const m of [0, 1]) { const y = 170 + i * 72; g.beginPath(); g.moveTo(594.5, y); g.lineTo(m ? 768 : 421, y + 60 + i * 9); g.stroke(); }
-  draw("M400 623H790V667H400z", a);
+  draw("M421 623H768V667H421z", a);
   return c;
 }
 function harness(item, day) {
