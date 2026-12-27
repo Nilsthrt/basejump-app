@@ -51,6 +51,55 @@ function totals(jump, jumps) {
 
 const decor = scene => `<svg class="decor" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>`;
 
+// Supprimer un ou plusieurs sauts : on demande toujours avant, et on peut recaler les numéros des suivants.
+function askDelete(ids, host, done) {
+  const { jumps } = load(), gone = jumps.filter(j => ids.includes(j.id)).sort((a, b) => a.number - b.number), many = gone.length > 1;
+  const gap = jumps.some(j => !ids.includes(j.id) && j.number > gone[0].number);
+  let shift = gap;
+  const { box, end } = overlay(host, "ask", "");
+  const about = gone.slice(0, 6).map(j => `<p><b>Saut ${j.number}</b>${[j.place, j.date && day(j.date)].filter(Boolean).map(t => `, ${safe(t)}`).join("")}</p>`).join("") + (gone.length > 6 ? `<p>Et ${gone.length - 6} autre${gone.length > 7 ? "s" : ""}.</p>` : "");
+  const show = (message = "") => {
+    box.innerHTML = `<h1>Supprimer ${many ? `ces ${gone.length} sauts` : `le saut ${gone[0].number}`}\u00a0?</h1><div class="gone">${about}</div><p>${many ? "Ils seront effacés" : "Il sera effacé"} pour de bon.</p>
+      ${gap ? `<button type="button" class="tick" data-shift aria-pressed="${shift}"><i></i>Renuméroter les sauts suivants, pour ne pas laisser de trou</button>` : ""}
+      <p class="wrong" role="alert">${message}</p><button type="button" class="keep" data-yes>Supprimer</button><button type="button" class="keep line" data-no>Annuler</button>`;
+  };
+  box.addEventListener("click", event => {
+    const b = event.target.closest("button");
+    if (!b) return;
+    if ("shift" in b.dataset) { shift = !shift; return show(); }
+    if ("no" in b.dataset) return end();
+    const now = load();
+    now.jumps = now.jumps.filter(j => !ids.includes(j.id));
+    if (shift) for (const j of now.jumps) j.number -= gone.filter(g => g.number < j.number).length;
+    try { save(now); } catch { return show(refused); }
+    end(); done();
+  });
+  show();
+  box.querySelector("[data-no]").focus({ preventScroll: true });
+}
+// Dans la liste des sauts : toucher ceux à supprimer, puis confirmer. `done` redessine la liste.
+export function pickJumps(page, done) {
+  const list = page.querySelector(".list"), picked = new Set(), title = page.querySelector("h1"), count = page.querySelector(".count");
+  page.classList.add("picking");
+  title.textContent = "Supprimer"; count.textContent = "Touche les sauts à supprimer.";
+  const cancel = document.createElement("button"), go = document.createElement("button");
+  cancel.type = go.type = "button"; cancel.className = "stop"; cancel.textContent = "Annuler"; go.className = "keep"; go.disabled = true; go.textContent = "Supprimer";
+  page.prepend(cancel); list.after(go);
+  for (const b of list.querySelectorAll("[data-jump]")) { b.setAttribute("aria-pressed", "false"); b.prepend(document.createElement("i")); }
+  // Avant le geste habituel, qui ouvrirait le saut.
+  list.addEventListener("click", event => {
+    event.stopImmediatePropagation();
+    const b = event.target.closest("[data-jump]"), id = b?.dataset.jump;
+    if (!id) return;
+    picked.has(id) ? picked.delete(id) : picked.add(id);
+    b.setAttribute("aria-pressed", picked.has(id));
+    go.disabled = !picked.size; go.textContent = picked.size ? `Supprimer ${picked.size} saut${picked.size > 1 ? "s" : ""}` : "Supprimer";
+  }, true);
+  cancel.onclick = () => done();
+  go.onclick = () => askDelete([...picked], page, done);
+  cancel.focus({ preventScroll: true });
+}
+
 // `id` absent : nouveau saut, gardé seulement après « Enregistrer ».
 export function openJump(id, host, { object, close } = {}) {
   const data = load(), fresh = !id;
@@ -86,32 +135,7 @@ export function openJump(id, host, { object, close } = {}) {
     jump = next; sure = false;
     return touched = true;
   }
-  // Un saut en trop : on demande toujours avant, et on peut recaler les numéros des suivants.
-  function drop() {
-    const after = data.jumps.filter(j => j.number > jump.number), about = [jump.place, jump.date && day(jump.date, "long")].filter(Boolean).map(safe).join(", ");
-    let shift = after.length > 0;
-    const { box: ask, end: shut } = overlay(host, "ask", "");
-    const show = (message = "") => {
-      ask.innerHTML = `<h1>Supprimer le saut ${jump.number} ?</h1>${about ? `<p>${about}</p>` : ""}<p>Il sera effacé pour de bon.</p>
-        ${after.length ? `<button type="button" class="tick" data-shift aria-pressed="${shift}"><i></i>Renuméroter les sauts suivants, pour ne pas laisser de trou</button>` : ""}
-        <p class="wrong" role="alert">${message}</p><button type="button" class="keep" data-yes>Supprimer</button><button type="button" class="keep line" data-no>Garder ce saut</button>`;
-    };
-    ask.addEventListener("click", event => {
-      const b = event.target.closest("button");
-      if (!b) return;
-      if ("shift" in b.dataset) { shift = !shift; show(); }
-      else if ("no" in b.dataset) shut();
-      else {
-        const now = load();
-        now.jumps = now.jumps.filter(j => j.id !== jump.id);
-        if (shift) for (const j of now.jumps) if (j.number > jump.number) j.number--;
-        try { save(now); } catch { return show(refused); }
-        changed = true; shut(); leave();
-      }
-    });
-    show();
-    ask.querySelector("[data-no]").focus({ preventScroll: true });
-  }
+  const drop = () => askDelete([jump.id], host, () => { changed = true; leave(); });
   const tools = { item: () => jump, list: () => data.jumps, host, apply, done: message => draw(message), ready: () => filled };
   // Le décor de la catégorie, le même que sur sa page. Redessiné seulement si elle change.
   function hero() {
@@ -151,7 +175,7 @@ export function openJump(id, host, { object, close } = {}) {
       ${zone("chiffres")}${zone("details")}
       ${jump.notes ? `<button type="button" class="story" data-field="${at("notes")}"><span>${safe(jump.notes)}</span></button>` : ""}
       ${left ? `<button type="button" class="${fresh ? "more" : "keep line"}" data-fill>${left > 9 ? "Compléter ce saut" : `Compléter, ${left} info${left > 1 ? "s" : ""} en plus`}</button>` : ""}
-      ${memory}<p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer le saut</button>' : `${totals(jump, data.jumps)}<button type="button" class="drop" data-drop>Supprimer ce saut</button>`}`;
+      ${memory}<p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer le saut</button>' : totals(jump, data.jumps)}`;
   }
   const leave = () => { theme.content = plainTheme; end(); close?.(changed); };
   box.addEventListener("click", event => {
@@ -160,8 +184,7 @@ export function openJump(id, host, { object, close } = {}) {
     if (b.dataset.pick) { apply({ object: b.dataset.pick }); draw(); guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")], tools); }
     else if (b.dataset.field) edit(FIELDS[b.dataset.field], jump, data.jumps, host, change => draw(apply(change) ? "" : refused));
     else if ("fill" in b.dataset) guide([...missing()].sort((a, c) => (c.key === "place") - (a.key === "place")), tools);
-    else if ("drop" in b.dataset) drop();
-    else if ("modify" in b.dataset) modify(FIELDS, { ...tools, remove: null });
+    else if ("modify" in b.dataset) modify(FIELDS, { ...tools, remove: fresh ? null : { ask: "Supprimer ce saut", now: drop } });
     else if ("keep" in b.dataset) { keep = b.getAttribute("aria-pressed") !== "true"; draw(); }
     else if ("hold" in b.dataset) draw(rememberSpot(jump) ? "Ce spot est retenu." : refused);
     else if ("save" in b.dataset) {

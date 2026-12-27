@@ -4,7 +4,7 @@ import { load } from "./store.js";
 import { addJumper } from "./jumper.js";
 import { spotsMap } from "./map.js";
 import { glass, searchScreen } from "./search.js";
-import { openJump, openBackup } from "./saut.js";
+import { openJump, openBackup, pickJumps } from "./saut.js";
 import { gearScreen } from "./materiel.js";
 import { safe, day } from "./champs.js";
 
@@ -73,8 +73,9 @@ function open(section, back = 0) {
   const list = jumpList(section);
   paint(scene);
   page.classList.toggle("scene", Boolean(scene));
-  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button>${book ? '<button type="button" class="add" aria-label="Ajouter un saut">+</button>' : ""}<h1>${section.title}</h1>${list || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}${section.id === "sauts" ? '<button type="button" class="copy">Copie de sauvegarde</button>' : ""}`;
+  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button>${book ? '<button type="button" class="add" aria-label="Ajouter un saut">+</button>' : ""}${section.id === "sauts" && list ? '<button type="button" class="trash" aria-label="Supprimer des sauts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>' : ""}<h1>${section.title}</h1>${list || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}${section.id === "sauts" ? '<button type="button" class="copy">Copie de sauvegarde</button>' : ""}`;
   page.classList.toggle("book", section.id === "sauts");
+  page.classList.remove("picking");
   let startJumper;
   if (scene) {
     const items = page.querySelector(".list");
@@ -101,6 +102,8 @@ function open(section, back = 0) {
       const id = event.target.closest("[data-jump]")?.dataset.jump;
       if (id) openJump(id, page, { close: again });
     });
+    const trash = page.querySelector(".trash");
+    if (trash) trash.onclick = () => pickJumps(page, () => again(true));
     const copy = page.querySelector(".copy");
     if (copy) copy.onclick = () => openBackup(page, again);
   }

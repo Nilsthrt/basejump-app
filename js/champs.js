@@ -174,7 +174,8 @@ export function modify(fields, { item, list, host, apply, done, remove, title = 
     if (!b) return;
     if (b.dataset.field) edit(fields[b.dataset.field], item(), list(), host, change => { sure = false; rows(apply(change) ? "" : refused); });
     else if ("delete" in b.dataset) {
-      if (!sure) { sure = true; rows(); }
+      if (remove.now) { end(); done(""); remove.now(); }
+      else if (!sure) { sure = true; rows(); }
       else { end(); remove.run() || done(refused); }
     } else { end(); done(""); }
   });

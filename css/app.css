@@ -353,11 +353,23 @@ rect.cells{fill:var(--signal);stroke:var(--ink);stroke-width:2}
 .gears small{display:block;margin:2px 0 0;font-size:15px}
 .item .choice button:first-child{grid-column:span 2}
 .gears b,.saut .details b{text-wrap:balance}
-/* Supprimer un saut */
-.saut .body>.drop{flex:none;align-self:center;min-height:44px;margin-bottom:-10px;font-size:15px;text-decoration:underline;text-underline-offset:3px}
+/* Supprimer des sauts */
+.trash{position:absolute;z-index:1;right:72px;top:calc(env(safe-area-inset-top) + 6px);width:52px;height:52px;display:grid;place-items:center}
+.trash svg{width:28px}
+.trash:active{color:var(--signal)}
+.stop{align-self:flex-start;min-height:48px;font-weight:600}
+.picking>:is(.back,.add,.trash,.copy){display:none}
+.picking .list i{flex:none;width:24px;height:24px;border:2px solid var(--ink)}
+.picking .list [aria-pressed=true] i{background:linear-gradient(var(--signal),var(--signal)) center/14px 14px no-repeat}
+.picking .list button{justify-content:flex-start}
+.picking .list button span{margin-left:auto}
+.keep:disabled{opacity:.35}
 .ask{justify-content:center}
-.ask h1{margin-bottom:10px}
+.ask h1{margin-bottom:10px;text-wrap:balance}
 .ask p{color:var(--soft)}
+.ask .gone{margin-bottom:10px}
+.ask .gone p{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ask .gone b{color:var(--ink)}
 .ask .tick{margin-top:16px;font-size:16px;line-height:1.3}
 .ask .keep{margin-top:14px}
 .ask .wrong{color:var(--ink)}
