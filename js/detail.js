@@ -1,7 +1,7 @@
 // Carte détaillée de la zone où Nils saute : France, Pyrénées, Suisse, nord de l'Italie, Autriche.
 // Données OpenStreetMap servies par OpenFreeMap (tuiles vectorielles) et relief ouvert « Terrain Tiles » (AWS),
 // redessinés ici dans les couleurs de l'app. Ce qui a été vu une fois reste lisible sans réseau.
-const { PI, floor, ceil, min, max, log2, hypot } = Math;
+const { PI, round, floor, ceil, min, max, log2, hypot } = Math;
 const px = lon => (lon + 180) / 360, py = lat => { const a = lat * PI / 180; return (1 - Math.log(Math.tan(a) + 1 / Math.cos(a)) / PI) / 2; };
 const ZONE = { x0: px(-5.4), x1: px(17.3), y0: py(51.25), y1: py(41.2) };
 export const START = 512 * 2 ** 5; // la carte simple suffit au-dessus
@@ -161,7 +161,7 @@ export function detailMap(request) {
     let whole = true;
     for (const [tx, ty] of cells(z, area)) { const t = best(plan, "plan", z, tx, ty); if (t) found.push([tx, ty, t]); else whole = false; }
     const spot = (tz, tx, ty) => [(tx / 2 ** tz - area.x0) * k * dpr, (ty / 2 ** tz - area.y0) * k * dpr, k / 2 ** tz * dpr];
-    const clip = (tx, ty) => { const [a, b, s] = spot(z, tx, ty); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(floor(a), floor(b), ceil(a + s) - floor(a), ceil(b + s) - floor(b)); g.clip(); };
+    const clip = (tx, ty) => { const [a, b, s] = spot(z, tx, ty); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(round(a), round(b), round(a + s) - round(a), round(b + s) - round(b)); g.clip(); };
     const each = run => { for (const [tx, ty, t] of found) { g.save(); clip(tx, ty); const [a, b, s] = spot(t.z, t.x, t.y); g.setTransform(s / 4096, 0, 0, s / 4096, a, b); run(t.data.shapes, dpr * 4096 / s); g.restore(); } };
     const fill = (shapes, key, paint, alpha = 1) => { const q = shapes.get(key); if (q) { g.globalAlpha = alpha; g.fillStyle = paint; g.fill(q, "evenodd"); g.globalAlpha = 1; } };
     const line = (shapes, key, paint, wide, one, dash, alpha = 1) => { const q = shapes.get(key); if (q && wide > 0) { g.globalAlpha = alpha; g.strokeStyle = paint; g.lineWidth = wide * one; g.setLineDash(dash ? dash.map(n => n * one) : []); g.stroke(q); g.globalAlpha = 1; } };
@@ -174,7 +174,7 @@ export function detailMap(request) {
       const t = best(hills, "relief", tz, tx, ty);
       if (!t?.data.image) continue;
       const up = tz - t.z, part = 256 / 2 ** up, [a, b, s] = spot(tz, tx, ty);
-      g.globalAlpha = color.shade; g.drawImage(t.data.image, (tx - (t.x << up)) * part, (ty - (t.y << up)) * part, part, part, floor(a), floor(b), ceil(a + s) - floor(a), ceil(b + s) - floor(b)); g.globalAlpha = 1;
+      g.globalAlpha = color.shade; g.drawImage(t.data.image, (tx - (t.x << up)) * part, (ty - (t.y << up)) * part, part, part, round(a), round(b), round(a + s) - round(a), round(b + s) - round(b)); g.globalAlpha = 1;
     }
     const grow = (a, b, from, to) => a + (b - a) * min(1, max(0, (zoom - from) / (to - from)));
     each((s, one) => {

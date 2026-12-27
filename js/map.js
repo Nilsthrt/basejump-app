@@ -145,6 +145,9 @@ export function spotsMap(root) {
     if (fine?.any) detail.paint(ctx, view, W, H, dpr, look(night), calm);
     }
     credit.hidden = !fine?.any;
+    // De loin, les grands lacs et les noms viennent de la carte simple.
+    const far = !fine?.any || k < 512 * 2 ** 7.2;
+    if (fine?.any && far) { ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - x * k), dpr * (H / 2 - y * k)); ctx.fillStyle = look(night).water; ctx.fill(world.lakes); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Regrouper les spots trop proches à l'écran.
@@ -179,7 +182,7 @@ export function spotsMap(root) {
     const family = getComputedStyle(document.body).fontFamily;
     for (const g of groups) if (g.list.length === 1 && k > (own ? 2500 : 5500)) label(g.list[0].name, g.sx, g.sy + (own ? 16 : 25), `700 13px ${family}`, 1);
     // Noms de la carte détaillée : villes, villages, puis sommets avec leur altitude.
-    if (fine?.any) {
+    if (!far) {
       const styles = { country: [700, 14, 0.5], city: [700, 15, 1], town: [600, 14, 0.95], village: [500, 13, 0.9], peak: [600, 11.5, 0.9], lake: [500, 12, 0.8] }, zoom = Math.log2(k / 512);
       ctx.lineJoin = "round"; let count = 0;
       for (const n of fine.names) {
@@ -191,17 +194,17 @@ export function spotsMap(root) {
         label(n.text, cx, cy + (peak ? 11 : 0), `${weight} ${size}px ${family}`, alpha, halo);
         if (taken.length === before) continue;
         count++;
-        if (peak) { ctx.beginPath(); ctx.moveTo(cx - 4, cy + 3); ctx.lineTo(cx, cy - 4); ctx.lineTo(cx + 4, cy + 3); ctx.closePath(); ctx.fill(); if (n.high && zoom > 11) label(`${n.high.toLocaleString("fr-FR")} m`, cx, cy + 24, `500 11px ${family}`, 0.8, halo); }
+        if (peak) { ctx.beginPath(); ctx.moveTo(cx - 4, cy + 3); ctx.lineTo(cx, cy - 4); ctx.lineTo(cx + 4, cy + 3); ctx.closePath(); ctx.fill(); if (n.high && zoom > 11) label(`${n.high.toLocaleString("fr-FR")} m`, cx, cy + 30, `500 11px ${family}`, 0.8, halo); }
       }
     }
-    if (!fine?.any && k > 5000) for (const [name, lat, lon] of CITIES) {
+    if (far && k > 5000) for (const [name, lat, lon] of CITIES) {
       const [cx, cy] = toScreen({ x: px(lon), y: py(lat) });
       if (cx < 0 || cy < 0 || cx > W || cy > H) continue;
       const before = taken.length;
       label(name, cx, cy + 11, `500 12px ${family}`, 0.75);
       if (taken.length > before) { ctx.globalAlpha = 0.75; ctx.beginPath(); ctx.arc(cx, cy, 2, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
     }
-    if (!fine?.any) for (const c of world.countries) {
+    if (far) for (const c of world.countries) {
       if ((c.box[2] - c.box[0]) * k < c.name.length * 7 + 10 || c.rank > 2 + Math.log2(k / 500)) continue;
       const [cx, cy] = toScreen(c); label(c.name, cx, cy, `600 13px ${family}`, 0.55);
     }
