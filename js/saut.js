@@ -1,6 +1,7 @@
 // Fiche d'un saut : les données du carnet papier, sous le décor de sa catégorie. Tout se modifie en le touchant.
 import { kinds } from "./sections.js";
 import { safe, day, today, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
+import { STAYS, presetFor, rememberSpot, spotOffers, readSpots } from "./messpots.js";
 import { offers, readItems, about, asPitch } from "./materiel.js";
 import { load, save } from "./store.js";
 import { spots } from "./spots.js";
@@ -22,9 +23,9 @@ const known = spots.flatMap(s => {
 });
 
 // Les données du carnet papier. `zone` : place sur la page. L'ordre est celui de la saisie pas à pas.
-const FIELDS = [
+export const FIELDS = [
   { key: "number", name: "Saut n°", type: "number" },
-  { key: "place", name: "Lieu", type: "place", known, hint: "Spot ou autre lieu" },
+  { key: "place", name: "Lieu", type: "place", known, quick: () => spotOffers(), hint: "Spot ou autre lieu" },
   { key: "date", name: "Date", type: "date" },
   { key: "object", name: "Catégorie", type: "kind" },
   { key: "height", name: "Hauteur", zone: "chiffres", type: "metres", show: j => j.height && `${fr(j.height)}<small>m</small>` },
@@ -58,7 +59,7 @@ export function openJump(id, host, { object, close } = {}) {
     ? { id: `saut-${Date.now().toString(36)}`, number: (latest?.number ?? 0) + 1, date: today(), object,
         ...Object.fromEntries(FIELDS.filter(f => f.keep && latest?.[f.key]).map(f => [f.key, latest[f.key]])) }
     : data.jumps.find(j => j.id === id);
-  let changed = false, touched = false, sure = false;
+  let changed = false, touched = false, sure = false, filled = false, keep = null;
   const { box, end } = overlay(host, "saut", "");
   const theme = document.querySelector('meta[name="theme-color"]'), plainTheme = theme.content;
 
@@ -75,13 +76,17 @@ export function openJump(id, host, { object, close } = {}) {
   const missing = () => FIELDS.filter(f => f.type !== "kind" && jump[f.key] == null);
 
   function apply(change) {
+    // Un spot retenu remplit le saut. Sur un saut déjà noté, il ne complète que ce qui manque.
+    const spot = change.place && change.place !== jump.place && presetFor(change.place);
+    if ("place" in change) { filled = Boolean(spot); keep = null; }
+    if (spot) change = { ...change, ...Object.fromEntries(STAYS.filter(k => spot[k] != null && (fresh || jump[k] == null || k === "object")).map(k => [k, spot[k]])) };
     const next = { ...jump, ...change };
     for (const k in next) if (next[k] === undefined) delete next[k];
     if (!fresh && !store(next)) return false;
     jump = next; sure = false;
     return touched = true;
   }
-  const tools = { item: () => jump, list: () => data.jumps, host, apply, done: message => draw(message) };
+  const tools = { item: () => jump, list: () => data.jumps, host, apply, done: message => draw(message), ready: () => filled };
   // Le décor de la catégorie, le même que sur sa page. Redessiné seulement si elle change.
   function hero() {
     const scene = scenes[jump.object], top = box.querySelector(".hero");
@@ -111,13 +116,16 @@ export function openJump(id, host, { object, close } = {}) {
       }).join("");
       return html && `<div class="${name}">${html}</div>`;
     };
-    const left = missing().length;
+    const left = missing().length, known = jump.place && presetFor(jump.place), news = jump.place && (!known || STAYS.some(k => jump[k] != null && JSON.stringify(jump[k]) !== JSON.stringify(known[k])));
+    // Premier saut sur ce spot : on retient par défaut. Ensuite, seulement si Nils le demande.
+    const hold = keep ?? !known, words = known ? "Mettre à jour ce spot avec ces infos" : "Retenir pour ce spot la prochaine fois";
+    const memory = !news ? "" : fresh ? `<button type="button" class="tick" data-keep aria-pressed="${hold}"><i></i>${words}</button>` : known ? "" : `<button type="button" class="more" data-hold>Retenir ces infos pour ce spot</button>`;
     body.innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut ${jump.number}</h1></button>${jump.date ? `<button type="button" data-field="${at("date")}">${day(jump.date, "long")}</button>` : ""}</div>
       ${jump.place ? `<button type="button" class="spot" data-field="${at("place")}">${safe(jump.place)}</button>` : ""}
       ${zone("chiffres")}${zone("details")}
       ${jump.notes ? `<button type="button" class="story" data-field="${at("notes")}"><span>${safe(jump.notes)}</span></button>` : ""}
       ${left ? `<button type="button" class="${fresh ? "more" : "keep line"}" data-fill>${left > 9 ? "Compléter ce saut" : `Compléter, ${left} info${left > 1 ? "s" : ""} en plus`}</button>` : ""}
-      <p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer le saut</button>' : totals(jump, data.jumps)}`;
+      ${memory}<p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer le saut</button>' : totals(jump, data.jumps)}`;
   }
   const leave = () => { theme.content = plainTheme; end(); close?.(changed); };
   box.addEventListener("click", event => {
@@ -127,7 +135,13 @@ export function openJump(id, host, { object, close } = {}) {
     else if (b.dataset.field) edit(FIELDS[b.dataset.field], jump, data.jumps, host, change => draw(apply(change) ? "" : refused));
     else if ("fill" in b.dataset) guide([...missing()].sort((a, c) => (c.key === "place") - (a.key === "place")), tools);
     else if ("modify" in b.dataset) modify(FIELDS, { ...tools, remove: fresh ? null : { ask: "Supprimer ce saut", sure: `Effacer le saut ${jump.number} pour de bon`, run: () => store(null) && (leave(), true) } });
-    else if ("save" in b.dataset) store(jump) ? leave() : draw(refused);
+    else if ("keep" in b.dataset) { keep = b.getAttribute("aria-pressed") !== "true"; draw(); }
+    else if ("hold" in b.dataset) draw(rememberSpot(jump) ? "Ce spot est retenu." : refused);
+    else if ("save" in b.dataset) {
+      const wanted = jump.place && (keep ?? !presetFor(jump.place));
+      if (!store(jump)) draw(refused);
+      else { if (wanted) rememberSpot(jump); leave(); }
+    }
     else if (fresh && touched && !sure) { sure = true; draw("Saut non enregistré. Touche encore Retour pour l'abandonner."); if (!jump.object) leave(); }
     else leave();
   });
@@ -146,15 +160,19 @@ function read(raw) {
     numbers.add(j.number);
     const id = typeof j.id === "string" && /^[\w-]{1,60}$/.test(j.id) && !ids.has(j.id) ? j.id : `copie-${i}-${Date.now().toString(36)}`;
     ids.add(id);
-    const out = { id, number: j.number, object: j.object };
+    return { id, number: j.number, ...tidy(j) };
+  });
+  // Ne garde que des données connues et bien formées.
+  function tidy(j) {
+    const out = { object: j.object };
     if (/^\d{4}-\d\d-\d\d$/.test(j.date) && !Number.isNaN(Date.parse(j.date))) out.date = j.date;
     for (const k of TEXTS) if (typeof j[k] === "string") out[k] = j[k];
     for (const k of ["height", "time"]) if (Number.isFinite(j[k]) && j[k] >= 0) out[k] = j[k];
     if (Array.isArray(j.wind) && j.wind.length === 2 && j.wind.every(Number.isFinite)) out.wind = j.wind;
     return out;
-  });
+  }
   // Une copie d'avant la partie Matériel ne l'efface pas.
-  return { ...load(), version: 1, jumps, ...(Array.isArray(data.items) && { items: readItems(data.items), kit: Number.isInteger(data.kit) ? data.kit : 1 }) };
+  return { ...load(), version: 1, jumps, ...(Array.isArray(data.spots) && { spots: readSpots(data.spots, tidy) }), ...(Array.isArray(data.items) && { items: readItems(data.items), kit: Number.isInteger(data.kit) ? data.kit : 1 }) };
 }
 
 export function openBackup(host, close) {
@@ -164,7 +182,7 @@ export function openBackup(host, close) {
   const draw = (message = "") => {
     const count = load().jumps.length;
     box.innerHTML = `<div class="top"><button type="button" class="back">${arrow}Sauts</button></div><h1>Copie du carnet</h1>
-      <p>Tes ${s(count)} et ton matériel sont gardés sur ce téléphone seulement. Une copie permet de tout retrouver si tu changes de téléphone ou supprimes l'app.</p>
+      <p>Tes ${s(count)}, ton matériel et tes spots sont gardés sur ce téléphone seulement. Une copie permet de tout retrouver si tu changes de téléphone ou supprimes l'app.</p>
       <button type="button" class="keep" data-out>Sauvegarder une copie</button>
       ${waiting ? `<button type="button" class="keep line" data-yes>Remplacer mes ${s(count)} par les ${s(waiting.jumps.length)} de la copie</button>` : '<label class="keep line">Relire une copie<input type="file" accept=".json,application/json"></label>'}
       <p class="wrong" role="alert">${message}</p>`;

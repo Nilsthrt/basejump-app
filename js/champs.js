@@ -59,7 +59,8 @@ export function edit(field, jump, jumps, host, done, guide) {
     const ready = (typeof field.quick === "function" ? field.quick() : field.quick ?? []).map(q => q.name ? q : { name: q });
     const names = [...ready, ...[...new Set(used)].filter(u => !ready.some(q => q.name === u)).map(name => ({ name }))];
     whole = names.some(n => plain(n.name) === plain(typed));
-    if (field.type === "place") names.push(...field.known.filter(k => !names.some(n => n.name === k.name)));
+    // Sans rien taper, seulement les spots de la catégorie choisie.
+    if (field.type === "place") names.push(...field.known.filter(k => (typed || !jump.object || k.object === jump.object) && !names.some(n => n.name === k.name)));
     const has = field.many ? input.value.split(",").map(t => plain(t).trim()) : [];
     const words = plain(typed).split(/[\s,'-]+/).filter(Boolean), same = plain(typed) === plain(value);
     offers = names.filter(n => !has.includes(plain(n.name)) && (same && field.type !== "place" || words.every(w => plain(`${n.name} ${n.about ?? ""}`).split(/[\s,'-]+/).some(p => p.startsWith(w))))).slice(0, 6);
@@ -138,12 +139,14 @@ export function edit(field, jump, jumps, host, done, guide) {
 
 // Saisie pas à pas : un champ par écran, « Suivant » passe ce qu'on ne sait pas.
 // `item()` rend l'objet à jour, `list()` ceux du même genre, `apply(change)` garde la réponse.
-export function guide(fields, { item, list, host, apply, done }) {
+// `ready()` vrai après le lieu : le spot a tout prérempli, on ne demande plus rien.
+export function guide(fields, { item, list, host, apply, done, ready }) {
   const step = n => edit(fields[n], item(), list(), host, (change, stop) => {
     const ok = apply(change);
     let next = n + 1;
     // La hauteur vient d'être remplie par le spot : inutile de la redemander.
     while (fields[n].key === "place" && fields[next] && item()[fields[next].key] != null) next++;
+    if (ok && fields[n].key === "place" && ready?.()) return done("");
     ok && !stop && next < fields.length ? step(next) : done(ok ? "" : refused);
   }, { at: n + 1, of: fields.length });
   if (fields.length) step(0);
@@ -157,12 +160,12 @@ export const shown = (field, item) => {
 };
 
 // Tout en liste, pour corriger ou supprimer. `remove` absent : rien à supprimer encore.
-export function modify(fields, { item, list, host, apply, done, remove }) {
+export function modify(fields, { item, list, host, apply, done, remove, title = () => "Modifier" }) {
   const { box, end } = overlay(host, "modif", "");
   let sure = false;
   const rows = (message = "") => {
     const top = box.querySelector(".rows")?.scrollTop ?? 0;
-    box.innerHTML = `<div class="top"><h1>Modifier</h1><button type="button" data-ok>OK</button></div><div class="rows">${fields.map((f, i) =>
+    box.innerHTML = `<div class="top"><h1>${title()}</h1><button type="button" data-ok>OK</button></div><div class="rows">${fields.map((f, i) =>
       `<button type="button" data-field="${i}"><span>${f.name}</span><b>${shown(f, item()) || "+"}</b></button>`).join("")}${remove ? `<button type="button" class="drop" data-delete>${sure ? remove.sure : remove.ask}</button>` : ""}</div><p class="wrong" role="alert">${message}</p>`;
     box.querySelector(".rows").scrollTop = top;
   };

@@ -43,7 +43,7 @@ export const asPitch = text => {
 };
 
 // Pour la fiche d'un saut : ce qu'elle propose, et la voile derrière « #2 ».
-export const offers = (...types) => items().filter(i => types.includes(i.type) && label(i)).map(i => ({ name: label(i), about: i.type === "rig" ? i.canopy : "" })).sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
+export const offers = (...types) => items().filter(i => types.includes(i.type) && label(i)).map(i => ({ name: label(i), about: i.type === "rig" ? i.canopy : (i.colors ?? []).map(c => COLORS[c][0]).join(", ") })).sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
 export const about = gear => items().find(i => i.type === "rig" && label(i) === gear)?.canopy ?? "";
 
 const TEXTS = ["name", "canopy", "container", "fit", "notes"];

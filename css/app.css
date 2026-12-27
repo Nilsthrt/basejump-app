@@ -321,3 +321,15 @@ rect.cells{fill:var(--signal);stroke:var(--ink);stroke-width:2}
 .pitches i{font-style:normal;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .pitches span{min-width:70px;color:var(--soft);text-align:right}
 .item .void h1{color:var(--soft);font-weight:500;font-size:26px;letter-spacing:0}
+/* Spots retenus */
+.mine{position:absolute;z-index:1;right:24px;top:calc(env(safe-area-inset-top) + 8px);min-height:48px;font-weight:600}
+.tick{flex:none;display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;font-size:15px}
+.tick i{flex:none;width:22px;height:22px;border:2px solid var(--ink)}
+.tick[aria-pressed=true] i{background:linear-gradient(var(--ink),var(--ink)) center/12px 12px no-repeat}
+.spotlist{gap:0}
+.spotlist h1{margin:4px 0 8px}
+.spotlist .rows button{min-height:62px}
+.spotlist .rows b{font-size:19px;text-align:left}
+.spotlist .rows span{order:1}
+.spotlist .soft{color:var(--soft)}
+.modif .top h1{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:clamp(26px,4.4vh,38px)}

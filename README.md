@@ -12,6 +12,7 @@ Application BASE jump pour iPhone. Site statique, sans compilation, publié par 
 - `js/champs.js` : la saisie partagée (un champ, pas à pas, tout modifier)
 - `js/materiel.js` : équipements, extracteurs, tenues, accessoires, et les sauts faits avec
 - `js/dessins.js` et `js/trois.js` : la voile et le harnais, à plat puis en volume (WebGL 2, sans bibliothèque)
+- `js/messpots.js` : les spots de Nils, avec les infos qui préremplissent un saut
 - `js/search.js` : les jumelles (recherche d'un saut)
 - `js/app.js` : ouverture des menus et mises à jour
 - `css/app.css` : apparence
