@@ -5,7 +5,7 @@ import { objects } from "./sections.js";
 
 const metres = n => `${n.toLocaleString("fr-FR")} m`;
 const none = '<span class="none">Non renseigné</span>';
-const nb = t => t.replace(/ ([:?!;])/g, "\u00a0$1");
+const nb = t => t.replace(/(\d) (?=\d)/g, "$1\u00a0").replace(/ ([:?!;])/g, "\u00a0$1");
 const list = items => items?.length ? items.map(t => `<p>${nb(t)}</p>`).join("") : none;
 
 // Profil : la hauteur est à l'échelle, la largeur est libre.
@@ -34,11 +34,13 @@ export const hasFiche = place => place.name in details;
 export function openFiche(place, host, close) {
   const d = details[place.name], page = document.createElement("section");
   const highest = Math.max(...d.exits.map(e => e.land ?? e.wall));
+  const many = d.exits.length > 4;
   let exit = d.exits[0], tab = "saut";
   page.className = "fiche";
   page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Carte</button>
     <h1>${place.name}</h1><p class="where">${place.country}, ${objects.find(o => o.letter === place.letter).title}. <b>${statuses[place.status]}</b></p>
-    ${d.exits.length > 1 ? `<div class="exits" role="group" aria-label="Départ">${d.exits.map((e, i) => `<button type="button" data-exit="${i}">${e.name}</button>`).join("")}</div>` : ""}
+    ${many ? `<div class="picker"><button type="button" data-step="-1" aria-label="Départ précédent">‹</button><label><select aria-label="Départ">${d.exits.map((e, i) => `<option value="${i}">${e.name}</option>`).join("")}</select><span></span></label><button type="button" data-step="1" aria-label="Départ suivant">›</button></div>`
+      : d.exits.length > 1 ? `<div class="exits" style="--n:${d.exits.length}" role="group" aria-label="Départ">${d.exits.map((e, i) => `<button type="button" data-exit="${i}">${e.name}</button>`).join("")}</div>` : ""}
     <div class="drawing"></div>
     <div class="tabs" role="group" aria-label="Volet">${[["saut", "Le saut"], ["acces", "Accès"], ["regles", "Règles"]].map(([id, t]) => `<button type="button" data-tab="${id}">${t}</button>`).join("")}</div>
     <div class="panel"></div><p class="source"><a href="${d.url ?? place.source}" target="_blank" rel="noopener">Source : ${d.from}</a></p>`;
@@ -47,23 +49,27 @@ export function openFiche(place, host, close) {
     page.querySelector(".drawing").innerHTML = profile(place, exit, highest);
     for (const b of page.querySelectorAll("[data-exit]")) b.setAttribute("aria-pressed", d.exits[b.dataset.exit] === exit);
     for (const b of page.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed", b.dataset.tab === tab);
+    if (many) { const n = d.exits.indexOf(exit); page.querySelector("select").value = n; page.querySelector(".picker span").textContent = `${n + 1} sur ${d.exits.length}`; }
+    const own = key => exit[key] ?? d[key], both = key => [...(exit[key] ?? []), ...(d[key] ?? [])];
     const maps = `https://maps.apple.com/?ll=${place.lat},${place.lon}&q=${encodeURIComponent(place.name)}&z=13&t=k`;
     const panel = page.querySelector(".panel");
     panel.innerHTML = tab === "saut"
-      ? (d.exits.length > 1 || exit.name === place.name ? "" : row("Départ", `<p>${exit.name}</p>`)) + row("Dangers", (exit.warn ? `<p class="alert">${nb(exit.warn)}</p>` : "") + list(d.dangers))
+      ? (d.exits.length > 1 || exit.name === place.name ? "" : row("Départ", `<p>${exit.name}</p>`)) + row("Dangers", (exit.warn ? `<p class="alert">${nb(exit.warn)}</p>` : "") + (exit.warn && !both("dangers").length ? "" : list(both("dangers"))))
       : tab === "acces"
-      ? row("Montée", d.walk ? `<p>${d.walk}</p>` : none) + row("Départ", d.start ? `<p>${nb(d.start)}</p>` : none) + row("Posé", d.landing ? `<p>${d.landing}</p>` : none) + `<a href="${maps}" target="_blank" rel="noopener">Vue satellite</a>`
-      : row("Règles", list([exit.rule && `<b>${exit.name}</b> : ${exit.rule}`, ...(d.rules ?? [])].filter(Boolean))) + `<p class="from">Les règles changent : vérifie sur place avant de sauter.</p>`;
+      ? row("Montée", own("walk") ? `<p>${nb(own("walk"))}</p>` : none) + row("Départ", own("start") ? `<p>${nb(own("start"))}</p>` : none) + row("Posé", own("landing") ? `<p>${nb(own("landing"))}</p>` : none) + `<a href="${maps}" target="_blank" rel="noopener">Vue satellite</a>`
+      : row("Règles", list(both("rules"))) + `<p class="from">Les règles changent : vérifie sur place avant de sauter.</p>`;
     panel.scrollTop = 0;
   };
   page.addEventListener("click", event => {
     const b = event.target.closest("button");
     if (!b) return;
-    if (b.dataset.exit) exit = d.exits[b.dataset.exit];
+    if (b.dataset.step) exit = d.exits.at((d.exits.indexOf(exit) + Number(b.dataset.step)) % d.exits.length);
+    else if (b.dataset.exit) exit = d.exits[b.dataset.exit];
     else if (b.dataset.tab) tab = b.dataset.tab;
     else { for (const el of host.children) el.inert = false; page.remove(); close?.(); return; }
     draw();
   });
+  page.querySelector("select")?.addEventListener("change", event => { exit = d.exits[event.target.value]; draw(); });
   draw();
   for (const el of host.children) el.inert = true;
   host.append(page);

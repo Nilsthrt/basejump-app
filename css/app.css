@@ -107,10 +107,10 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .fiche p{margin:0}
 .where{color:var(--soft)}
 .where b{color:var(--ink)}
-.exits{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.exits{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:6px;margin-top:12px}
 .exits button{min-height:44px;padding:2px;border:2px solid var(--ink);font-size:14px;font-weight:700;line-height:1.1;text-align:center}
 .exits button[aria-pressed=true]{background:var(--ink);color:var(--sky)}
-.drawing{flex:0 1 33vh;min-height:90px;margin:10px -24px 0;display:flex}
+.drawing{flex:0 1 31vh;min-height:90px;margin:10px -24px 0;display:flex}
 .profile{width:100%;height:100%}
 .profile .rock{fill:var(--rock)}
 [data-mode=nuit] .profile .rock{fill:var(--hills)}
@@ -142,3 +142,10 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .from{font-size:13px}
 .source{flex:none;font-size:12px;line-height:1.3}
 .source a{display:inline-block;padding:9px 0 3px;color:var(--soft);text-decoration:underline;text-underline-offset:2px;touch-action:manipulation}
+.picker{flex:none;display:grid;grid-template-columns:52px 1fr 52px;height:48px;margin-top:12px;border:2px solid var(--ink)}
+.picker button{font-size:28px;line-height:1;text-align:center}
+.picker button:active{background:var(--signal)}
+.picker label{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;border:solid var(--ink);border-width:0 2px;padding:0 12px;background:var(--ink);color:var(--sky)}
+.picker select{flex:1;min-width:0;height:100%;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;font-weight:700;-webkit-appearance:none;appearance:none;touch-action:manipulation}
+.picker option{color:#3a1230;background:#ffd9a0}
+.picker span{font-size:14px;pointer-events:none}
