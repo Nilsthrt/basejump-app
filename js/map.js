@@ -265,7 +265,7 @@ export function spotsMap(root) {
     if (!q) {
       const list = own.filter(s => !letter || s.letter === letter), here = list.filter(s => s.x != null), away = list.filter(s => s.x == null);
       sheet.innerHTML = `${list.length ? `<p><b>${list.length} spot${list.length > 1 ? "s" : ""}</b>, ${sauts(total(list))}</p>` : "<p><b>Aucun spot à montrer</b></p>"}
-        ${lost ? `<p class="note">${sauts(lost)} sans lieu. Ouvre-${lost > 1 ? "les" : "le"} dans Sauts et touche « Compléter ».</p>` : ""}
+        ${lost ? `<p class="note">${sauts(lost)} sans lieu. Ouvre-${lost > 1 ? "les" : "le"} dans Sauts et touche « Ajouter des détails ».</p>` : ""}
         ${away.slice(0, 2).map(s => `<button type="button" class="more put" data-put="${own.indexOf(s)}">Placer ${safe(s.name)} sur la carte</button>`).join("")}${away.length > 2 ? `<p class="note">Et ${away.length - 2} autre${away.length > 3 ? "s" : ""} à placer ensuite.</p>` : ""}
         <button type="button" class="infos">Infos préremplies par spot</button>`;
       sheet.querySelector(".infos").onclick = () => openList(page, () => again(true));

@@ -158,7 +158,7 @@ export function openJump(id, host, { object, close } = {}) {
       }).join("")}</div>`;
       return;
     }
-    // Seulement ce qui est rempli : le reste attend derrière « Compléter ».
+    // Seulement ce qui est rempli : le reste attend derrière « Ajouter des détails ».
     const zone = name => {
       const html = FIELDS.map((f, i) => {
         const value = f.zone === name && shown(f, jump);
@@ -174,7 +174,7 @@ export function openJump(id, host, { object, close } = {}) {
       ${jump.place ? `<button type="button" class="spot" data-field="${at("place")}">${safe(jump.place)}</button>` : ""}
       ${zone("chiffres")}${zone("details")}
       ${jump.notes ? `<button type="button" class="story" data-field="${at("notes")}"><span>${safe(jump.notes)}</span></button>` : ""}
-      ${left ? `<button type="button" class="${fresh ? "more" : "keep line"}" data-fill>${left > 9 ? "Compléter ce saut" : `Compléter, ${left} info${left > 1 ? "s" : ""} en plus`}</button>` : ""}
+      ${left ? `<button type="button" class="more quiet" data-fill>Ajouter des détails</button>` : ""}
       ${memory}<p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer le saut</button>' : totals(jump, data.jumps)}`;
   }
   const leave = () => { theme.content = plainTheme; end(); close?.(changed); };

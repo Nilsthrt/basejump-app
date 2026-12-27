@@ -189,7 +189,7 @@ function openItem(id, host, close, type) {
       : `${title}${fresh ? "" : `<div class="chiffres"><div><b>${jumps.length}</b><span>${jumps.length > 1 ? "Sauts" : "Saut"}</span></div>${last ? `<div><b>${day(last)}</b><span>Dernier saut</span></div>` : ""}</div>`}
       ${facts && `<div class="details">${facts}</div>`}
       ${item.notes && part !== 1 ? `<button type="button" class="story" data-key="notes"><span>${safe(item.notes)}</span></button>` : ""}
-      ${left ? `<button type="button" class="more" data-fill>Compléter, ${left} info${left > 1 ? "s" : ""} en plus</button>` : ""}`;
+      ${left ? `<button type="button" class="more quiet" data-fill>Ajouter des détails</button>` : ""}`;
     box.innerHTML = `${pitches ? head.replace(" data-modify>Modifier", " hidden>") : head}${rig ? `<button type="button" class="pack" data-key="name">${safe(label(item))}</button>` : ""}<div class="stage">${turns ? model.known ? "" : '<p class="hint">Fais tourner, pince pour zoomer</p>' : rig ? picture(views(item, canopy(item.colors))[view][1], "gear-art") : drawing(item)}</div>
       ${rig ? `<div class="sides" role="group" aria-label="Partie">${tabs.map((word, i) => `<button type="button" data-view="${i}" aria-pressed="${i === view}">${word}</button>`).join("")}</div>` : ""}
       ${sheet}<p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer</button>' : ""}`;
