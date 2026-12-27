@@ -9,7 +9,7 @@ const px = lon => (lon + 180) / 360;
 const py = lat => (1 - Math.log(Math.tan(lat * DEG) + 1 / Math.cos(lat * DEG)) / Math.PI) / 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const NORTH = py(83.5), SOUTH = py(-57);
-const MAX = 130000; // assez pour séparer deux sites voisins, sans aller au-delà du détail du fond
+const MAX = 300000; // il faut 285 000 pour séparer les deux sites les plus proches
 
 let world;
 async function loadWorld() {
@@ -168,7 +168,7 @@ export function spotsMap(root) {
   // Cadrage qui contient tous ces spots.
   function around(list, most) {
     const xs = list.map(q => q.x), ys = list.map(q => q.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    return { k: Math.min(most, (W - 90) / Math.max(1e-9, x1 - x0), (H - 90) / Math.max(1e-9, y1 - y0)), x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+    return { k: Math.min(most, (W - 150) / Math.max(1e-9, x1 - x0), (H - 90) / Math.max(1e-9, y1 - y0)), x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
   }
 
   function show(place) {
@@ -242,7 +242,8 @@ export function spotsMap(root) {
     const hit = groups.map(g => ({ g, d: Math.hypot(g.sx - sx, g.sy - sy) })).filter(h => h.d < 26).sort((a, b) => a.d - b.d)[0]?.g;
     if (hit?.list.length > 1) {
       const to = around(hit.list, 60000);
-      show(null); fly({ ...to, k: Math.max(view.k * 1.8, to.k) });
+      const [a, b] = hit.list, pair = hit.list.length === 2 ? 60 / Math.max(1e-9, Math.hypot(a.x - b.x, a.y - b.y)) : 0;
+      show(null); fly({ ...to, k: Math.max(view.k * 1.8, to.k, pair) });
     } else if (hit) { const q = hit.list[0]; show(q); fly({ k: Math.max(view.k, 9000), x: q.x, y: q.y }); }
     else if (event.timeStamp - lastTap < 320) { fly(zoomAt(sx, sy, view.k * 2.4)); lastTap = 0; }
     else { lastTap = event.timeStamp; if (chosen) { show(null); request(); } }
