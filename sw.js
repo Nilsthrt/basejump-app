@@ -1,6 +1,6 @@
 // Augmenter le numéro à chaque mise en ligne, et lister tout nouveau fichier.
 const PREFIX = "basejump-";
-const CACHE = PREFIX + "v5";
+const CACHE = PREFIX + "v6";
 const FILES = ["./", "./index.html", "./manifest.json", "./css/app.css", "./js/app.js", "./js/sections.js",
   "./icons/base-180.png", "./icons/base-192.png", "./icons/base-512.png"];
 
