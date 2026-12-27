@@ -1,6 +1,10 @@
 import { sections, objects } from "./sections.js";
 import { scenes } from "./scenes.js";
 import { load } from "./store.js";
+import { glass, searchScreen } from "./search.js";
+
+const search = { id: "recherche", title: "Rechercher", empty: "" };
+document.getElementById("glass").innerHTML = glass;
 
 const home = document.getElementById("home");
 const page = document.getElementById("page");
@@ -67,6 +71,12 @@ function open(section) {
   if (scene?.jumps && list) page.querySelector(".list").style.color = scene.jumps;
   home.hidden = true;
   page.hidden = false;
+  if (section === search) {
+    const root = document.createElement("div");
+    root.className = "finder";
+    page.querySelector(".empty").replaceWith(root);
+    searchScreen(root);
+  }
   page.querySelector(".back").onclick = () => {
     paint(null);
     page.hidden = true;
@@ -77,7 +87,7 @@ function open(section) {
 
 home.addEventListener("click", event => {
   const id = event.target.closest("[data-open]")?.dataset.open;
-  if (id) open([...objects, ...sections].find(s => s.id === id));
+  if (id) open([...objects, ...sections, search].find(s => s.id === id));
 });
 
 // Mise à jour : proposée, jamais imposée pendant l'utilisation.
