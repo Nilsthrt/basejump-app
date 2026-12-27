@@ -1,4 +1,5 @@
 import { sections, objects } from "./sections.js";
+import { scenes } from "./scenes.js";
 
 const home = document.getElementById("home");
 const page = document.getElementById("page");
@@ -11,11 +12,26 @@ letters.innerHTML = objects.map(o =>
 menu.innerHTML = sections.map(s =>
   `<li><button type="button" data-open="${s.id}"><b>${s.title}</b><span>${s.hint}</span></button></li>`).join("");
 
+const themeColor = document.querySelector('meta[name="theme-color"]');
+const homeColor = themeColor.content;
+
+// La couleur du décor va jusque sous la barre d'état et le bas de l'écran.
+function paint(scene) {
+  const style = document.documentElement.style;
+  for (const [name, value] of [["--sky", scene?.bg], ["--ink", scene?.ink], ["--soft", scene?.soft]])
+    value ? style.setProperty(name, value) : style.removeProperty(name);
+  themeColor.content = scene?.bg ?? homeColor;
+}
+
 function open(section) {
-  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button><h1>${section.title}</h1><p class="empty">${section.empty}</p>`;
+  const scene = scenes[section.id];
+  paint(scene);
+  page.classList.toggle("scene", Boolean(scene));
+  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button><h1>${section.title}</h1><p class="empty">${section.empty}</p>${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
   home.hidden = true;
   page.hidden = false;
   page.querySelector(".back").onclick = () => {
+    paint(null);
     page.hidden = true;
     home.hidden = false;
     home.querySelector(`[data-open="${section.id}"]`).focus({ preventScroll: true });
