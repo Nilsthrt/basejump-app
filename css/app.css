@@ -33,7 +33,7 @@ ol{margin:0;padding:0;list-style:none}
 .fall{position:absolute;z-index:1;left:0;right:0;top:calc(env(safe-area-inset-top) + 152px);bottom:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 14px);mask:linear-gradient(transparent,#000 14px)}
 .fall::-webkit-scrollbar{display:none}
 /* Toujours plus haut que l'écran, pour laisser la place à la chute */
-.scene .list{display:flex;flex-direction:column;justify-content:space-between;gap:16px;min-height:calc(100% + 440px);padding:8px 24px calc(env(safe-area-inset-bottom) + 28px)}
+.scene .list{display:flex;flex-direction:column;justify-content:space-between;gap:16px;min-height:calc(100% + 560px);padding:8px 24px calc(env(safe-area-inset-bottom) + 28px)}
 .scene .list li{flex:none;padding:0;border:0;min-height:44px}
 .scene .list li:only-child{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 28px);margin-top:auto}
 .scene .list b{font-size:clamp(25px,3.5vh,30px);letter-spacing:-.02em;white-space:nowrap}
