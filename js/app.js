@@ -2,6 +2,7 @@ import { sections, objects } from "./sections.js";
 import { scenes } from "./scenes.js";
 import { load } from "./store.js";
 import { addJumper } from "./jumper.js";
+import { spotsMap } from "./map.js";
 import { glass, searchScreen } from "./search.js";
 
 const search = { id: "recherche", title: "Rechercher", empty: "" };
@@ -85,11 +86,12 @@ function open(section) {
   home.hidden = true;
   page.hidden = false;
   startJumper?.();
-  if (section === search) {
+  const fill = section === search ? searchScreen : section.id === "spots" ? spotsMap : null;
+  if (fill) {
     const root = document.createElement("div");
-    root.className = "finder";
+    root.className = section === search ? "finder" : "atlas";
     page.querySelector(".empty").replaceWith(root);
-    searchScreen(root);
+    fill(root);
   }
   page.querySelector(".back").onclick = () => {
     paint(null);

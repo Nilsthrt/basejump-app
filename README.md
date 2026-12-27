@@ -6,6 +6,8 @@ Application BASE jump pour iPhone. Site statique, sans compilation, publié par 
 - `js/scenes.js` : le décor de chaque lettre
 - `js/store.js` : le carnet de sauts, gardé sur le téléphone
 - `js/jumper.js` : le bonhomme en chute sur les pages des lettres
+- `js/map.js` : la carte des spots ; fond dans `data/world.json` (Natural Earth, domaine public)
+- `js/spots.js` : les spots, avec statut et source
 - `js/search.js` : les jumelles (recherche d'un saut)
 - `js/app.js` : ouverture des menus et mises à jour
 - `css/app.css` : apparence

@@ -66,6 +66,31 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .when input{min-width:170px;height:40px;padding:0;border:0;border-bottom:1px solid var(--ink);border-radius:0;outline-color:var(--ink);background:none;text-align:right;color-scheme:inherit}
 .finder .count{margin:6px 0 8px}
 .finder .list{grid-auto-rows:44px;overflow:hidden}
+.atlas{flex:1;min-height:0;display:flex;flex-direction:column;margin:-12px -24px calc(-20px - env(safe-area-inset-bottom))}
+.atlas .types{margin:0 24px 12px}
+.atlas .types button{height:44px;font-size:22px}
+.map{position:relative;flex:1;min-height:0;overflow:hidden;border-top:2px solid var(--ink)}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.zoom{position:absolute;right:12px;bottom:12px;display:grid;gap:8px}
+.zoom button{width:46px;height:46px;background:var(--ink);color:var(--sky);font-size:28px;font-weight:600;line-height:1;text-align:center}
+.sheet{position:relative;flex:none;padding:14px 24px calc(env(safe-area-inset-bottom) + 14px);border-top:2px solid var(--ink)}
+.sheet{max-height:58vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.sheet p{margin:0}
+.sheet h2{margin:0 44px 2px 0;font-size:24px;line-height:1.1;letter-spacing:-.02em}
+.sheet .status{display:flex;align-items:center;gap:8px;margin-top:8px}
+.sheet .note{margin-top:6px;font-size:15px;line-height:1.35}
+.sheet .links{display:flex;gap:10px;margin:12px 0 10px}
+.sheet a{flex:1;padding:11px 0;border:2px solid var(--ink);color:inherit;font-weight:600;line-height:1.2;text-align:center;text-decoration:none;touch-action:manipulation}
+.sheet a:active{background:var(--signal)}
+.sheet .warn{color:var(--soft);font-size:13px;line-height:1.35}
+.close{position:absolute;right:14px;top:6px;width:44px;height:44px;font-size:30px;line-height:1;text-align:center}
+.legend{display:grid;grid-template-columns:auto auto;gap:6px 14px;margin:8px 0 0;padding:0;list-style:none;font-size:14px;line-height:1.25}
+.legend li{display:flex;align-items:center;gap:7px}
+.badge{flex:none;width:22px;height:22px}
+.pin circle{fill:var(--sky);stroke:var(--ink);stroke-width:2}
+.pin path{stroke:var(--ink);stroke-width:2}
+.pin.open circle{fill:var(--signal)}
+.pin.event circle{fill:var(--ink)}
 #mode{position:relative;align-self:flex-start;display:grid;place-items:center;width:48px;height:48px;margin-left:-8px}
 .view *,html,body{transition:fill .35s,opacity .35s,background-color .35s}
 @media (prefers-reduced-motion:reduce){.view *,html,body{transition:none}}
