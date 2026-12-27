@@ -9,7 +9,7 @@ const px = lon => (lon + 180) / 360;
 const py = lat => (1 - Math.log(Math.tan(lat * DEG) + 1 / Math.cos(lat * DEG)) / Math.PI) / 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const NORTH = py(83.5), SOUTH = py(-57);
-const MAX = 190000; // environ 150 m par point d'écran
+const MAX = 130000; // assez pour séparer deux sites voisins, sans aller au-delà du détail du fond
 
 let world;
 async function loadWorld() {
@@ -58,7 +58,7 @@ export function spotsMap(root) {
   root.innerHTML = `<div class="types" role="group" aria-label="Type de spot">${objects.map(o =>
       `<button type="button" data-letter="${o.letter}" aria-pressed="false" aria-label="${o.title}">${o.letter}</button>`).join("")}</div>
     <div class="map"><canvas role="img" aria-label="Carte du monde des spots"></canvas>
-      <div class="zoom"><button type="button" data-zoom="2" aria-label="Zoomer">+</button><button type="button" data-zoom="0.5" aria-label="Dézoomer">−</button></div></div>
+      <div class="zoom"><button type="button" data-zoom="0" aria-label="Voir le monde entier"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></g></svg></button><button type="button" data-zoom="2" aria-label="Zoomer">+</button><button type="button" data-zoom="0.5" aria-label="Dézoomer">−</button></div></div>
     <div class="sheet" aria-live="polite"></div>`;
   const canvas = root.querySelector("canvas"), sheet = root.querySelector(".sheet"), ctx = canvas.getContext("2d");
   const css = getComputedStyle(document.documentElement), color = name => css.getPropertyValue(name).trim();
@@ -196,8 +196,11 @@ export function spotsMap(root) {
     if (letter) fly(around(places.filter(s => s.letter === letter), 9000)); else request();
   });
   root.querySelector(".zoom").addEventListener("click", event => {
-    const by = Number(event.target.closest("button")?.dataset.zoom);
-    if (by) fly({ ...(flight?.to ?? view), k: (flight?.to ?? view).k * by });
+    const button = event.target.closest("button");
+    if (!button) return;
+    const by = Number(button.dataset.zoom);
+    if (!by) { show(null); fly({ k: 0, x: 0.5, y: 0.5 }); }
+    else fly({ ...(flight?.to ?? view), k: (flight?.to ?? view).k * by });
   });
 
   // Gestes : glisser, pincer, toucher, toucher deux fois.
@@ -240,7 +243,7 @@ export function spotsMap(root) {
     if (hit?.list.length > 1) {
       const to = around(hit.list, 60000);
       show(null); fly({ ...to, k: Math.max(view.k * 1.8, to.k) });
-    } else if (hit) { show(hit.list[0]); request(); }
+    } else if (hit) { const q = hit.list[0]; show(q); fly({ k: Math.max(view.k, 9000), x: q.x, y: q.y }); }
     else if (event.timeStamp - lastTap < 320) { fly(zoomAt(sx, sy, view.k * 2.4)); lastTap = 0; }
     else { lastTap = event.timeStamp; if (chosen) { show(null); request(); } }
   };
@@ -255,7 +258,7 @@ export function spotsMap(root) {
     W = r.width; H = r.height; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     view = settle(view ?? { k: 0, x: px(12), y: py(38) });
     // La fiche peut recouvrir le spot choisi : on le ramène au milieu.
-    if (chosen && !flight) { const [sx, sy] = toScreen(chosen); if (sy > H - 40 || sy < 20 || sx < 20 || sx > W - 70) fly({ k: view.k, x: chosen.x, y: chosen.y }); }
+    if (chosen) { const [sx, sy] = toScreen(chosen); if (sy > H - 40 || sy < 20 || sx < 20 || sx > W - 70 || flight) fly({ k: flight?.to.k ?? view.k, x: chosen.x, y: chosen.y }); }
     draw(performance.now());
   });
   show(null);

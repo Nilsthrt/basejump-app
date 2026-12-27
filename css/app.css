@@ -73,6 +73,7 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .zoom{position:absolute;right:12px;bottom:12px;display:grid;gap:8px}
 .zoom button{width:46px;height:46px;background:var(--ink);color:var(--sky);font-size:28px;font-weight:600;line-height:1;text-align:center}
+.zoom svg{display:block;width:26px;margin:auto}
 .sheet{position:relative;flex:none;padding:14px 24px calc(env(safe-area-inset-bottom) + 14px);border-top:2px solid var(--ink)}
 .sheet{max-height:58vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 .sheet p{margin:0}
