@@ -242,11 +242,11 @@ export function addJumper(art, spot, scroller) {
     else if (landed === 0) {
       const aim = Math.min(Math.max(goalP, opened > 0 ? OPEN : 0), opened < 1 ? OPEN : 1);
       if (p !== aim) {
-        const gap = aim - p, speed = gap < 0 ? 2.4 : p < OPEN ? 1.5 : 0.21;
-        const step = Math.min(Math.abs(gap) * (1 - Math.exp(-passed / 70)), speed * passed / 1000);
+        const gap = aim - p, speed = gap < 0 ? 2.4 : p < OPEN ? 1.5 : 0.31;
+        const step = Math.min(Math.abs(gap), Math.max(Math.abs(gap) * (1 - Math.exp(-passed / 70)), passed / 4000), speed * passed / 1000);
         p = Math.abs(gap) < 0.001 ? aim : p + Math.sign(gap) * step;
         keepGoing();
-      } else if (p === OPEN && goalP >= OPEN && opened < 1) { opened = Math.min(1, opened + passed / 2900); keepGoing(); }
+      } else if (p === OPEN && goalP >= OPEN && opened < 1) { opened = Math.min(1, opened + passed / 2100); keepGoing(); }
       else if (p === OPEN && goalP < OPEN && opened > 0) { opened = Math.max(0, opened - passed / 900); keepGoing(); }
     }
 
@@ -264,7 +264,7 @@ export function addJumper(art, spot, scroller) {
       const toEnd = alone ? 0 : scroller.scrollTop - range;
       const goal = { x: (text.right - box.left - box.width / 2) / scale + 195 + 21, feet: (text.bottom + toEnd - box.top) / scale + TOP - 6 };
       const touch = { x: goal.x + RUN, y: goal.feet - 45 * SIZE };
-      const pull = start.y + (touch.y - start.y) * 0.42, height = start.y + (touch.y - start.y) * 0.56;
+      const pull = start.y + (touch.y - start.y) * 0.38, height = start.y + (touch.y - start.y) * 0.64;
       if (landed > 0) {
         name = "run";
         const u = clamp(landed / 0.72), gone = 1 - (1 - u) ** 2;
@@ -278,8 +278,8 @@ export function addJumper(art, spot, scroller) {
         name = "air";
         const f = clamp(p / OPEN), aside = clamp(f / 0.25);
         x = mix(start.x, spot.lane, aside * (2 - aside)) + ((spot.end ?? spot.lane) - spot.lane) * clamp((f - 0.25) / 0.75);
-        // La voile le freine à mesure qu'elle se gonfle.
-        y = mix(start.y, pull, f) + (height - pull) * (1 - (1 - opened) ** 1.6);
+        // La voile le freine sans jamais l'arrêter : la descente continue jusqu'au virage.
+        y = mix(start.y, pull, f) + (height - pull) * (1 - (1 - opened) ** 1.12);
         if (!calm.matches) { clock += passed / 1000; keepGoing(); }
         const wobble = calm.matches ? 0 : 3 * Math.sin(clock * 2.6) * (1 - smooth(opened * 4));
         pose.air.innerHTML = `<g transform="rotate(${n1(wobble)})">${opening(opened, flip)}</g>`;
@@ -288,11 +288,11 @@ export function addJumper(art, spot, scroller) {
         const g = clamp((p - OPEN) / (TOUCH - OPEN));
         if (!calm.matches) { clock += passed / 1000; keepGoing(); }
         // Bras droit enfoncé, la voile s'incline et tourne ; bras relevé en sortie de virage.
-        const turn = smooth((g - 0.12) / 0.5), pull = smooth((g - 0.07) / 0.13) * (1 - smooth((g - 0.46) / 0.16));
+        const turn = smooth((g - 0.03) / 0.55), pull = smooth(g / 0.12) * (1 - smooth((g - 0.46) / 0.16));
         // Juste avant le sol, les deux bras descendent ensemble : il freine.
         const flare = smooth((g - 0.8) / 0.17);
         const roll = -15 * pull + 3 * Math.sin(clock * 1.25) * (1 - smooth((g - 0.6) / 0.2)) * smooth(g / 0.06);
-        x = mix(spot.end ?? spot.lane, touch.x, smooth((g - 0.16) / 0.84));
+        x = mix(spot.end ?? spot.lane, touch.x, smooth((g - 0.06) / 0.94));
         // La descente ralentit au freinage.
         const slow = g < 0.8 ? g * 1.12 : 0.896 + 0.104 * (1 - (1 - (g - 0.8) / 0.2) ** 2);
         y = mix(height, touch.y, slow);
