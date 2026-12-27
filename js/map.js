@@ -3,11 +3,16 @@
 import { spots, statuses } from "./spots.js";
 import { objects } from "./sections.js";
 import { hasFiche, openFiche } from "./fiche.js";
+import { mark } from "./curseurs.js";
+import { jumpedPlaces, pinPlace, openList } from "./messpots.js";
+import { openJump } from "./saut.js";
+import { overlay, edit, safe, day, arrow } from "./champs.js";
 
 const CITIES = [["Chamonix", 45.92, 6.87], ["Genève", 46.2, 6.14], ["Interlaken", 46.69, 7.86], ["Zurich", 47.37, 8.54], ["Lyon", 45.76, 4.84], ["Grenoble", 45.19, 5.72], ["Gap", 44.56, 6.08], ["Marseille", 43.3, 5.37], ["Montpellier", 43.61, 3.88], ["Millau", 44.1, 3.08], ["Toulouse", 43.6, 1.44], ["Paris", 48.86, 2.35], ["Le Havre", 49.49, 0.11], ["Milan", 45.46, 9.19], ["Trente", 46.07, 11.12], ["Venise", 45.44, 12.33], ["Rome", 41.9, 12.5], ["Cagliari", 39.22, 9.12], ["Barcelone", 41.39, 2.17], ["Saragosse", 41.65, -0.89], ["Madrid", 40.42, -3.7], ["Alicante", 38.35, -0.48], ["Londres", 51.51, -0.13], ["Munich", 48.14, 11.58], ["Ljubljana", 46.06, 14.51], ["Oslo", 59.91, 10.75], ["Bergen", 60.39, 5.32], ["Stavanger", 58.97, 5.73], ["Ålesund", 62.47, 6.15], ["Narvik", 68.44, 17.43], ["Twin Falls", 42.56, -114.46], ["Salt Lake City", 40.76, -111.89], ["Moab", 38.57, -109.55], ["Denver", 39.74, -104.99], ["San Francisco", 37.77, -122.42], ["Washington", 38.91, -77.04], ["Mexico", 19.43, -99.13], ["Caracas", 10.48, -66.9], ["Le Cap", -33.92, 18.42], ["Dubaï", 25.2, 55.27], ["Moscou", 55.76, 37.62], ["Kuala Lumpur", 3.14, 101.69], ["Sibu", 2.29, 111.83], ["Guiyang", 26.65, 106.63], ["Shanghai", 31.23, 121.47], ["Osaka", 34.69, 135.5], ["Sydney", -33.87, 151.21]];
 const DEG = Math.PI / 180;
 const px = lon => (lon + 180) / 360;
 const py = lat => (1 - Math.log(Math.tan(lat * DEG) + 1 / Math.cos(lat * DEG)) / Math.PI) / 2;
+const unlat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) / DEG;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const NORTH = py(83.5), SOUTH = py(-57);
 const MAX = 300000; // il faut 285 000 pour séparer les deux sites les plus proches
@@ -57,7 +62,20 @@ const NAMES = { "base-jump.org": "BASE Topo", "swissbaseassociation.org": "Swiss
 const origin = url => { const host = new URL(url).hostname.replace(/^www\./, ""); return NAMES[host] ?? host; };
 const badge = (status, letter = "") => `<svg class="badge" viewBox="-12 -12 24 24" aria-hidden="true"><g class="pin ${status}"><circle r="10"/>${letter ? `<text y="4.5" text-anchor="middle">${letter}</text>` : ""}${status === "no" ? '<path d="M-7 7 7-7"/>' : ""}</g></svg>`;
 
+// « 44.08, 3.02 », ou un lien de Plans ou de Google Maps qui les contient.
+function readPoint(text) {
+  let t = text; try { t = decodeURIComponent(text); } catch {}
+  if (t.includes(";")) t = t.replace(/(\d),(\d)/g, "$1.$2");
+  const m = /(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:\.\d+)?)/.exec(t.replace(/^.*?(?:[?&](?:ll|q|coordinate|center)=|@)(?=-?\d)/, ""));
+  const [lat, lon] = m ? [Number(m[1]), Number(m[2])] : [];
+  return m && Math.abs(lat) <= 80 && Math.abs(lon) <= 180 ? [lat, lon] : null;
+}
+
 export function spotsMap(root) {
+  const page = root.closest(".page"), which = document.createElement("div");
+  which.className = "which"; which.setAttribute("role", "group"); which.setAttribute("aria-label", "Spots affichés");
+  which.innerHTML = '<button type="button" data-which="tous">Tous</button><button type="button" data-which="miens">Mes spots</button>';
+  page.querySelector(".back").after(which);
   root.innerHTML = `<div class="types" role="group" aria-label="Type de spot">${objects.map(o =>
       `<button type="button" data-letter="${o.letter}" aria-pressed="false" aria-label="${o.title}">${o.letter}</button>`).join("")}</div>
     <div class="map"><canvas role="img" aria-label="Carte du monde des spots"></canvas>
@@ -66,6 +84,16 @@ export function spotsMap(root) {
   const canvas = root.querySelector("canvas"), sheet = root.querySelector(".sheet"), ctx = canvas.getContext("2d");
   const css = getComputedStyle(document.documentElement), color = name => css.getPropertyValue(name).trim();
   let W = 0, H = 0, view = null, letter = null, chosen = null, groups = [], frame = 0, flight = null, glide = null;
+  // `own` : les lieux où Nils a sauté, ou null pour voir tous les sites. `placing` : celui qu'il est en train de placer.
+  let own = null, lost = 0, placing = null, only = false;
+  try { only = localStorage.getItem("basejump:carte") === "miens"; } catch {}
+  function refresh() {
+    own = null;
+    if (only) { const found = jumpedPlaces(spots); lost = found.lost; own = found.list.map(q => q.lat == null ? q : { ...q, x: px(q.lon), y: py(q.lat) }); }
+    for (const b of which.children) b.setAttribute("aria-pressed", (b.dataset.which === "miens") === only);
+  }
+  const seen = () => (own ? own.filter(q => q.x != null && q !== placing && q.name !== placing?.name) : places).filter(q => !letter || q.letter === letter);
+  const sauts = n => `${n} saut${n > 1 ? "s" : ""}`, total = list => list.reduce((n, q) => n + q.jumps.length, 0);
 
   const least = () => W; // le monde entier tient dans la largeur
   function settle(v) {
@@ -104,15 +132,14 @@ export function spotsMap(root) {
 
     // Regrouper les spots trop proches à l'écran.
     groups = [];
-    for (const place of places) {
-      if (letter && place.letter !== letter) continue;
+    for (const place of seen()) {
       const [sx, sy] = toScreen(place);
-      const near = groups.find(g => Math.hypot(g.sx - sx, g.sy - sy) < 30);
+      const near = groups.find(g => Math.hypot(g.sx - sx, g.sy - sy) < (own ? 34 : 30));
       if (near) { near.list.push(place); const n = near.list.length; near.sx += (sx - near.sx) / n; near.sy += (sy - near.sy) / n; }
       else groups.push({ sx, sy, list: [place] });
     }
     // Puis fusionner les pastilles qui se touchent encore.
-    const radius = g => g.list.length === 1 ? 12 : clamp(12 + Math.sqrt(g.list.length) * 1.6, 14, 24);
+    const radius = g => own ? 18 : g.list.length === 1 ? 12 : clamp(12 + Math.sqrt(g.list.length) * 1.6, 14, 24);
     for (let again = true; again;) {
       again = false;
       for (let i = 0; i < groups.length && !again; i++) for (let j = i + 1; j < groups.length; j++) {
@@ -123,7 +150,7 @@ export function spotsMap(root) {
         groups.splice(j, 1); again = true; break;
       }
     }
-    const taken = groups.map(g => [g.sx - 17, g.sy - 17, g.sx + 17, g.sy + 17]);
+    const taken = groups.map(g => own ? [g.sx - 22, g.sy - 46, g.sx + 26, g.sy + 5] : [g.sx - 17, g.sy - 17, g.sx + 17, g.sy + 17]);
     const label = (text, lx, ly, font, alpha) => {
       ctx.font = font;
       const w = ctx.measureText(text).width / 2 + 3, zone = [lx - w, ly - 9, lx + w, ly + 9];
@@ -133,7 +160,7 @@ export function spotsMap(root) {
     };
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = ink;
     const family = getComputedStyle(document.body).fontFamily;
-    for (const g of groups) if (g.list.length === 1 && k > 5500) label(g.list[0].name, g.sx, g.sy + 25, `700 13px ${family}`, 1);
+    for (const g of groups) if (g.list.length === 1 && k > (own ? 2500 : 5500)) label(g.list[0].name, g.sx, g.sy + (own ? 16 : 25), `700 13px ${family}`, 1);
     if (k > 5000) for (const [name, lat, lon] of CITIES) {
       const [cx, cy] = toScreen({ x: px(lon), y: py(lat) });
       if (cx < 0 || cy < 0 || cx > W || cy > H) continue;
@@ -146,6 +173,15 @@ export function spotsMap(root) {
       const [cx, cy] = toScreen(c); label(c.name, cx, cy, `600 13px ${family}`, 0.55);
     }
 
+    const pen = (one, count) => ({ ink, sky, signal: color("--signal"), dark: color("--dark"), family, letter: one?.letter === "Autre" ? "?" : one?.letter ?? "", count });
+    if (own) {
+      for (const g of [...groups].sort((a, b) => a.sy - b.sy)) {
+        const same = new Set(g.list.map(q => q.letter)).size === 1;
+        ctx.globalAlpha = placing ? 0.45 : 1; mark(ctx, g.sx, g.sy, pen(same ? g.list[0] : null, total(g.list))); ctx.globalAlpha = 1;
+      }
+      if (placing) mark(ctx, W / 2, H / 2, pen(placing, 0));
+      return;
+    }
     for (const g of groups) {
       if (g.sx < -20 || g.sy < -20 || g.sx > W + 20 || g.sy > H + 20) continue;
       const one = g.list.length === 1 ? g.list[0] : null, r = radius(g);
@@ -174,8 +210,61 @@ export function spotsMap(root) {
     return { k: Math.min(most, (W - 150) / Math.max(1e-9, x1 - x0), (H - 90) / Math.max(1e-9, y1 - y0)), x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
   }
 
+  function change(next) { try { localStorage.setItem("basejump:carte", next ? "miens" : "tous"); } catch {} only = next; placing = null; refresh(); show(null); const list = seen(); if (own && list.length) fly(around(list, 6000)); else request(); }
+  which.addEventListener("click", event => { const b = event.target.closest("button"); if (b && (b.dataset.which === "miens") !== only) change(!only); });
+  const again = changed => { if (changed) { const name = chosen?.name; refresh(); show(own?.find(q => q.name === name && q.x != null) ?? null); request(); } };
+
+  // Mes spots : le résumé, puis ce qui reste à placer.
+  function showOwn(q) {
+    if (!q) {
+      const list = own.filter(s => !letter || s.letter === letter), here = list.filter(s => s.x != null), away = list.filter(s => s.x == null);
+      sheet.innerHTML = `${list.length ? `<p><b>${list.length} spot${list.length > 1 ? "s" : ""}</b>, ${sauts(total(list))}</p>` : "<p><b>Aucun spot à montrer</b></p>"}
+        ${lost ? `<p class="note">${sauts(lost)} sans lieu. Ouvre-${lost > 1 ? "les" : "le"} dans Sauts et touche « Compléter ».</p>` : ""}
+        ${away.slice(0, 2).map(s => `<button type="button" class="more put" data-put="${own.indexOf(s)}">Placer ${safe(s.name)} sur la carte</button>`).join("")}${away.length > 2 ? `<p class="note">Et ${away.length - 2} autre${away.length > 3 ? "s" : ""} à placer ensuite.</p>` : ""}
+        <button type="button" class="infos">Infos préremplies par spot</button>`;
+      sheet.querySelector(".infos").onclick = () => openList(page, () => again(true));
+      for (const b of sheet.querySelectorAll("[data-put]")) b.onclick = () => put(own[b.dataset.put]);
+      return;
+    }
+    const last = q.jumps.filter(j => j.date).map(j => j.date).sort().at(-1), full = q.site && hasFiche(q.site), kind = objects.find(o => o.letter === q.letter)?.title ?? "Autre";
+    sheet.innerHTML = `<button type="button" class="close" aria-label="Fermer">×</button><h2>${safe(q.name)}</h2><p>${kind}, ${sauts(q.jumps.length)}${last ? `, dernier le ${day(last)}` : ""}</p>
+      <p class="links"><button type="button" class="more">Voir mes sauts</button>${full ? '<button type="button" class="line">Voir la fiche</button>' : '<button type="button" class="line">Déplacer</button>'}</p>`;
+    sheet.querySelector(".more").onclick = () => jumpsAt(q);
+    sheet.querySelector(".line").onclick = () => full ? openFiche(q.site, page) : put(q);
+    sheet.querySelector(".close").onclick = () => { show(null); request(); };
+  }
+  function jumpsAt(q) {
+    const { box, end } = overlay(page, "spotlist", `<div class="top"><button type="button" class="back">${arrow}Carte</button></div><h1>${safe(q.name)}</h1><div class="rows">${q.jumps.map(j => `<button type="button" data-id="${safe(j.id)}"><b>Saut ${j.number}</b><span>${j.date ? day(j.date) : ""}</span></button>`).join("")}</div>`);
+    box.addEventListener("click", event => {
+      const b = event.target.closest("button");
+      if (b?.dataset.id) openJump(b.dataset.id, page, { close: changed => { if (changed) { end(); again(true); } } });
+      else if (b) end();
+    });
+  }
+  // Placer un spot : la carte glisse sous le curseur, qui reste au milieu.
+  function put(q, message = "") {
+    if (placing !== q) { placing = q; chosen = null; fly(q.x != null ? { k: Math.max(view.k, 40000), x: q.x, y: q.y } : { k: 5200, x: px(2.6), y: py(46.4) }); }
+    sheet.innerHTML = `<button type="button" class="close" aria-label="Annuler">×</button><h2>${safe(q.name)}</h2><p class="note">Glisse et zoome pour amener le spot sous le curseur.</p>
+      <p class="links"><button type="button" class="line" data-me>Ma position</button><button type="button" class="line" data-point>Coordonnées</button></p><p class="wrong" role="alert">${message}</p><button type="button" class="keep">Placer ici</button>`;
+    const go = (lat, lon) => { fly({ k: 150000, x: px(lon), y: py(lat) }); };
+    sheet.querySelector("[data-me]").onclick = () => {
+      if (!navigator.geolocation) return put(q, "Position indisponible sur ce téléphone.");
+      put(q, "Recherche de ta position…");
+      navigator.geolocation.getCurrentPosition(p => { if (placing === q) { put(q); go(p.coords.latitude, p.coords.longitude); } }, () => { if (placing === q) put(q, "Position introuvable ou refusée."); }, { enableHighAccuracy: true, timeout: 15000 });
+    };
+    sheet.querySelector("[data-point]").onclick = () => edit({ key: "point", name: "Coordonnées", type: "text", max: 600, hint: "44.0817, 3.0226 ou lien Plans", check: text => !text || readPoint(text) ? "" : "Colle deux nombres, comme 44.0817, 3.0226." }, {}, [], page, ({ point }) => { if (point) go(...readPoint(point)); });
+    sheet.querySelector(".close").onclick = () => { placing = null; show(null); request(); };
+    sheet.querySelector(".keep").onclick = () => {
+      const at = flight?.to ?? view, round = n => Math.round(n * 1e5) / 1e5;
+      if (!pinPlace(q.name, round(unlat(at.y)), round(at.x * 360 - 180))) return put(q, "Le téléphone n'a pas pu enregistrer.");
+      placing = null; refresh(); show(own.find(s => s.name === q.name)); request();
+    };
+    request();
+  }
+
   function show(place) {
     chosen = place;
+    if (own) return showOwn(place);
     if (!place) {
       const shown = places.filter(s => !letter || s.letter === letter);
       sheet.innerHTML = `<p><b>${shown.length} sites</b> dans ${new Set(shown.map(s => s.country)).size} pays</p><ul class="legend">${Object.entries(statuses).map(([key, text]) => `<li>${badge(key)}${text}</li>`).join("")}</ul>`;
@@ -197,14 +286,15 @@ export function spotsMap(root) {
     if (!button) return;
     letter = letter === button.dataset.letter ? null : button.dataset.letter;
     for (const b of root.querySelectorAll(".types button")) b.setAttribute("aria-pressed", b.dataset.letter === letter);
+    if (placing) return request();
     show(null);
-    if (letter) fly(around(places.filter(s => s.letter === letter), 9000)); else request();
+    if (letter) { if (seen().length) fly(around(seen(), 9000)); else request(); } else request();
   });
   root.querySelector(".zoom").addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button) return;
     const by = Number(button.dataset.zoom);
-    if (!by) { show(null); fly({ k: 0, x: 0.5, y: 0.5 }); }
+    if (!by) { if (!placing) show(null); fly({ k: 0, x: 0.5, y: 0.5 }); }
     else fly({ ...(flight?.to ?? view), k: (flight?.to ?? view).k * by });
   });
 
@@ -244,14 +334,14 @@ export function spotsMap(root) {
     if (!fingers.delete(event.pointerId) || fingers.size || event.type === "pointercancel") return;
     const [sx, sy] = local(event);
     if (moved >= 6) { if (event.timeStamp - speed.t < 60 && !pinched && Math.hypot(speed.x, speed.y) > 1.5) { glide = speed; request(); } return; }
-    const hit = groups.map(g => ({ g, d: Math.hypot(g.sx - sx, g.sy - sy) })).filter(h => h.d < 26).sort((a, b) => a.d - b.d)[0]?.g;
+    const hit = (placing ? [] : groups).map(g => ({ g, d: Math.hypot(g.sx - sx, g.sy - (own ? 18 : 0) - sy) })).filter(h => h.d < (own ? 32 : 26)).sort((a, b) => a.d - b.d)[0]?.g;
     if (hit?.list.length > 1) {
       const to = around(hit.list, 60000);
       const [a, b] = hit.list, pair = hit.list.length === 2 ? 60 / Math.max(1e-9, Math.hypot(a.x - b.x, a.y - b.y)) : 0;
       show(null); fly({ ...to, k: Math.max(view.k * 1.8, to.k, pair) });
     } else if (hit) { const q = hit.list[0]; show(q); fly({ k: Math.max(view.k, 9000), x: q.x, y: q.y }); }
     else if (event.timeStamp - lastTap < 320) { fly(zoomAt(sx, sy, view.k * 2.4)); lastTap = 0; }
-    else { lastTap = event.timeStamp; if (chosen) { show(null); request(); } }
+    else { lastTap = event.timeStamp; if (chosen && !placing) { show(null); request(); } }
   };
   canvas.addEventListener("pointerup", lift);
   canvas.addEventListener("pointercancel", lift);
@@ -262,12 +352,13 @@ export function spotsMap(root) {
     const r = canvas.parentElement.getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1);
     if (!r.width || !r.height) return;
     W = r.width; H = r.height; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    if (!view && own && seen().length) view = settle(around(seen(), 6000));
     view = settle(view ?? { k: 0, x: px(12), y: py(38) });
     // La fiche peut recouvrir le spot choisi : on le ramène au milieu.
     if (chosen) { const [sx, sy] = toScreen(chosen); if (sy > H - 40 || sy < 20 || sx < 20 || sx > W - 70 || flight) fly({ k: flight?.to.k ?? view.k, x: chosen.x, y: chosen.y }); }
     draw(performance.now());
   });
-  show(null);
+  refresh(); show(null);
   size.observe(canvas.parentElement);
   loadWorld().then(request, error => { console.warn(error); sheet.innerHTML = "<p>La carte n'a pas pu se charger. Rouvre cette page avec du réseau.</p>"; });
 }

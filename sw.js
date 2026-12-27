@@ -1,7 +1,7 @@
 // Augmenter le numéro à chaque mise en ligne, et lister tout nouveau fichier.
 const PREFIX = "basejump-";
-const CACHE = PREFIX + "v25";
-const FILES = ["./", "./index.html", "./manifest.json", "./css/app.css", "./js/app.js", "./js/sections.js", "./js/scenes.js", "./js/store.js", "./js/search.js", "./js/jumper.js", "./js/champs.js", "./js/saut.js", "./js/materiel.js", "./js/messpots.js", "./js/dessins.js", "./js/trois.js", "./js/map.js", "./js/fiche.js", "./js/details.js", "./js/spots.js", "./data/world.json",
+const CACHE = PREFIX + "v26";
+const FILES = ["./", "./index.html", "./manifest.json", "./css/app.css", "./js/app.js", "./js/sections.js", "./js/scenes.js", "./js/store.js", "./js/search.js", "./js/jumper.js", "./js/champs.js", "./js/saut.js", "./js/materiel.js", "./js/messpots.js", "./js/dessins.js", "./js/trois.js", "./js/map.js", "./js/curseurs.js", "./js/fiche.js", "./js/details.js", "./js/spots.js", "./data/world.json",
   "./icons/base-180.png", "./icons/base-192.png", "./icons/base-512.png"];
 
 self.addEventListener("install", event => event.waitUntil(

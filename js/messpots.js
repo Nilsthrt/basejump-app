@@ -26,19 +26,32 @@ export function readSpots(list, tidy) {
   });
 }
 
-export function spotsButton(page) {
-  const b = document.createElement("button");
-  b.type = "button"; b.className = "mine"; b.textContent = "Mes spots";
-  b.onclick = () => openList(page);
-  page.querySelector(".back").after(b);
+// Les lieux où Nils a sauté, avec leur place sur la carte : celle qu'il a choisie, sinon celle du site connu.
+export function jumpedPlaces(sites) {
+  const { jumps, pins = [] } = load(), out = new Map();
+  for (const j of jumps) {
+    if (!j.place) continue;
+    const site = sites.find(s => plain(s.name) === plain(j.place)) ?? sites.find(s => plain(j.place).startsWith(`${plain(s.name)}, `));
+    const name = site?.name ?? j.place, key = plain(name), pin = pins.find(p => plain(p.place) === key);
+    const one = out.get(key) ?? { name, site, object: j.object, letter: kinds.find(k => k.id === j.object).letter, jumps: [], lat: pin?.lat ?? site?.lat, lon: pin?.lon ?? site?.lon };
+    one.jumps.push(j); out.set(key, one);
+  }
+  for (const one of out.values()) one.jumps.sort((a, b) => a.number - b.number);
+  return { list: [...out.values()], lost: jumps.filter(j => !j.place).length };
 }
+export function pinPlace(place, lat, lon) {
+  const data = load();
+  data.pins = [...(data.pins ?? []).filter(p => plain(p.place) !== plain(place)), { place, lat, lon }];
+  try { save(data); return true; } catch { return false; }
+}
+export const readPins = list => list.filter(p => typeof p?.place === "string" && Math.abs(p.lat) <= 85 && Math.abs(p.lon) <= 180).map(({ place, lat, lon }) => ({ place, lat, lon }));
 
-function openList(host) {
+export function openList(host, close) {
   const { box, end } = overlay(host, "spotlist", "");
   const fields = ["place", "object", ...STAYS.slice(1)].map(k => FIELDS.find(f => f.key === k)).map(f => f.key === "place" ? { ...f, quick: undefined } : f);
   const draw = () => {
     const list = mine().sort((a, b) => a.place.localeCompare(b.place, "fr")), jumps = load().jumps;
-    box.innerHTML = `<div class="top"><button type="button" class="back">${arrow}Carte</button></div><button type="button" class="add" aria-label="Ajouter un spot">+</button><h1>Mes spots</h1>
+    box.innerHTML = `<div class="top"><button type="button" class="back">${arrow}Carte</button></div><button type="button" class="add" aria-label="Ajouter un spot">+</button><h1>Infos par spot</h1>
       ${list.length ? `<div class="rows">${list.map(s => {
         const n = jumps.filter(j => plain(j.place) === plain(s.place)).length;
         return `<button type="button" data-spot="${s.id}"><b>${safe(s.place)}</b><span>${s.height ? `${fr(s.height)} m, ` : ""}${n ? `${n} saut${n > 1 ? "s" : ""}` : "aucun saut"}</span></button>`;
@@ -51,7 +64,7 @@ function openList(host) {
       if (!next) list.splice(at, 1);
       else {
         // Renommé : les sauts faits là suivent.
-        if (at >= 0 && list[at].place !== next.place) for (const j of data.jumps) if (plain(j.place) === plain(list[at].place)) j.place = next.place;
+        if (at >= 0 && list[at].place !== next.place) for (const j of [...data.jumps, ...(data.pins ?? [])]) if (plain(j.place) === plain(list[at].place)) j.place = next.place;
         if (at < 0) list.push(next); else list[at] = next;
       }
       try { save(data); return true; } catch { return false; }
@@ -84,7 +97,7 @@ function openList(host) {
     if (!b) return;
     if (b.dataset.spot) open(b.dataset.spot);
     else if ("new" in b.dataset || b.classList.contains("add")) open();
-    else end();
+    else { end(); close?.(); }
   });
   draw();
   box.querySelector(".back").focus({ preventScroll: true });

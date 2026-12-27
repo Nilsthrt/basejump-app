@@ -1,7 +1,7 @@
 // Fiche d'un saut : les données du carnet papier, sous le décor de sa catégorie. Tout se modifie en le touchant.
 import { kinds } from "./sections.js";
 import { safe, day, today, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
-import { STAYS, presetFor, rememberSpot, spotOffers, readSpots } from "./messpots.js";
+import { STAYS, presetFor, rememberSpot, spotOffers, readSpots, readPins } from "./messpots.js";
 import { offers, readItems, about, asPitch } from "./materiel.js";
 import { load, save } from "./store.js";
 import { spots } from "./spots.js";
@@ -172,7 +172,7 @@ function read(raw) {
     return out;
   }
   // Une copie d'avant la partie Matériel ne l'efface pas.
-  return { ...load(), version: 1, jumps, ...(Array.isArray(data.spots) && { spots: readSpots(data.spots, tidy) }), ...(Array.isArray(data.items) && { items: readItems(data.items), kit: Number.isInteger(data.kit) ? data.kit : 1 }) };
+  return { ...load(), version: 1, jumps, ...(Array.isArray(data.spots) && { spots: readSpots(data.spots, tidy) }), ...(Array.isArray(data.pins) && { pins: readPins(data.pins) }), ...(Array.isArray(data.items) && { items: readItems(data.items), kit: Number.isInteger(data.kit) ? data.kit : 1 }) };
 }
 
 export function openBackup(host, close) {

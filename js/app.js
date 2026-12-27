@@ -6,7 +6,6 @@ import { spotsMap } from "./map.js";
 import { glass, searchScreen } from "./search.js";
 import { openJump, openBackup } from "./saut.js";
 import { gearScreen } from "./materiel.js";
-import { spotsButton } from "./messpots.js";
 import { safe, day } from "./champs.js";
 
 const search = { id: "recherche", title: "Rechercher", empty: "" };
@@ -111,7 +110,6 @@ function open(section, back = 0) {
     root.className = section === search ? "finder" : section.id === "spots" ? "atlas" : "shed";
     page.querySelector(".empty").replaceWith(root);
     fill(root);
-    if (section.id === "spots") spotsButton(page);
   }
   page.querySelector(".back").onclick = () => {
     paint(null);
