@@ -2,6 +2,7 @@
 // Fond : Natural Earth (domaine public), compacté dans data/world.json.
 import { spots, statuses } from "./spots.js";
 import { objects } from "./sections.js";
+import { hasFiche, openFiche } from "./fiche.js";
 
 const CITIES = [["Chamonix", 45.92, 6.87], ["Genève", 46.2, 6.14], ["Interlaken", 46.69, 7.86], ["Zurich", 47.37, 8.54], ["Lyon", 45.76, 4.84], ["Grenoble", 45.19, 5.72], ["Gap", 44.56, 6.08], ["Marseille", 43.3, 5.37], ["Montpellier", 43.61, 3.88], ["Millau", 44.1, 3.08], ["Toulouse", 43.6, 1.44], ["Paris", 48.86, 2.35], ["Le Havre", 49.49, 0.11], ["Milan", 45.46, 9.19], ["Trente", 46.07, 11.12], ["Venise", 45.44, 12.33], ["Rome", 41.9, 12.5], ["Cagliari", 39.22, 9.12], ["Barcelone", 41.39, 2.17], ["Saragosse", 41.65, -0.89], ["Madrid", 40.42, -3.7], ["Alicante", 38.35, -0.48], ["Londres", 51.51, -0.13], ["Munich", 48.14, 11.58], ["Ljubljana", 46.06, 14.51], ["Oslo", 59.91, 10.75], ["Bergen", 60.39, 5.32], ["Stavanger", 58.97, 5.73], ["Ålesund", 62.47, 6.15], ["Narvik", 68.44, 17.43], ["Twin Falls", 42.56, -114.46], ["Salt Lake City", 40.76, -111.89], ["Moab", 38.57, -109.55], ["Denver", 39.74, -104.99], ["San Francisco", 37.77, -122.42], ["Washington", 38.91, -77.04], ["Mexico", 19.43, -99.13], ["Caracas", 10.48, -66.9], ["Le Cap", -33.92, 18.42], ["Dubaï", 25.2, 55.27], ["Moscou", 55.76, 37.62], ["Kuala Lumpur", 3.14, 101.69], ["Sibu", 2.29, 111.83], ["Guiyang", 26.65, 106.63], ["Shanghai", 31.23, 121.47], ["Osaka", 34.69, 135.5], ["Sydney", -33.87, 151.21]];
 const DEG = Math.PI / 180;
@@ -177,12 +178,14 @@ export function spotsMap(root) {
       const shown = places.filter(s => !letter || s.letter === letter);
       sheet.innerHTML = `<p><b>${shown.length} sites</b> dans ${new Set(shown.map(s => s.country)).size} pays</p><ul class="legend">${Object.entries(statuses).map(([key, text]) => `<li>${badge(key)}${text}</li>`).join("")}</ul>`;
     } else {
+      const full = hasFiche(place);
       const maps = `https://maps.apple.com/?ll=${place.lat},${place.lon}&q=${encodeURIComponent(place.name)}&z=13&t=k`;
       sheet.innerHTML = `<button type="button" class="close" aria-label="Fermer">×</button>
         <h2>${place.name}</h2><p>${place.country}, ${objects.find(o => o.letter === place.letter).title}${place.height ? `, ${place.height.toLocaleString("fr-FR")} m` : ""}</p>
-        <p class="status">${badge(place.status)}<b>${statuses[place.status]}</b></p>${place.note ? `<p class="note">${place.note}</p>` : ""}
-        <p class="links"><a href="${maps}" target="_blank" rel="noopener">Vue satellite</a><a href="${place.source}" target="_blank" rel="noopener">Source</a></p>
-        <p class="warn">Position approchée. Vérifie les règles avec l'association locale avant de sauter.</p>`;
+        <p class="status">${badge(place.status)}<b>${statuses[place.status]}</b></p>${place.note && !full ? `<p class="note">${place.note}</p>` : ""}
+        <p class="links">${full ? '<button type="button" class="more">Voir la fiche</button>' : `<a href="${maps}" target="_blank" rel="noopener">Vue satellite</a>`}</p>
+        ${full ? "" : `<p class="warn">Fiche à compléter, position approchée. Vérifie les règles avec l'association locale avant de sauter.</p>`}`;
+      if (full) sheet.querySelector(".more").onclick = () => openFiche(place, root.closest(".page"), () => sheet.querySelector(".more")?.focus({ preventScroll: true }));
       sheet.querySelector(".close").onclick = () => { show(null); request(); };
     }
   }
