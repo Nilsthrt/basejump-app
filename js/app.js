@@ -13,15 +13,35 @@ menu.innerHTML = sections.map(s =>
   `<li><button type="button" data-open="${s.id}"><b>${s.title}</b><span>${s.hint}</span></button></li>`).join("");
 
 const themeColor = document.querySelector('meta[name="theme-color"]');
-const homeColor = themeColor.content;
 
 // La couleur du décor va jusque sous la barre d'état et le bas de l'écran.
 function paint(scene) {
   const style = document.documentElement.style;
   for (const [name, value] of [["--sky", scene?.bg], ["--ink", scene?.ink], ["--soft", scene?.soft]])
     value ? style.setProperty(name, value) : style.removeProperty(name);
-  themeColor.content = scene?.bg ?? homeColor;
+  themeColor.content = scene?.bg ?? getComputedStyle(document.documentElement).getPropertyValue("--sky").trim();
 }
+
+// Mode jour ou nuit, choisi par le bouton de l'accueil et gardé sur le téléphone.
+const mode = document.getElementById("mode");
+const icons = {
+  jour: '<circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  nuit: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/>',
+};
+
+function setMode(name) {
+  if (name === "nuit") document.documentElement.dataset.mode = "nuit";
+  else delete document.documentElement.dataset.mode;
+  const next = name === "nuit" ? "jour" : "nuit";
+  mode.innerHTML = `<svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true">${icons[next]}</svg>`;
+  mode.setAttribute("aria-label", `Mode ${next}`);
+  mode.onclick = () => {
+    try { localStorage.setItem("basejump:mode", next); } catch {}
+    setMode(next);
+  };
+  paint(null);
+}
+setMode(document.documentElement.dataset.mode ?? "jour");
 
 function open(section) {
   const scene = scenes[section.id];
