@@ -335,4 +335,4 @@ rect.cells{fill:var(--signal);stroke:var(--ink);stroke-width:2}
 .modif .top h1{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:clamp(26px,4.4vh,38px)}
 /* Un saut très rempli défile un peu ; le bouton Enregistrer reste toujours visible */
 .saut .body{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}
-.saut .body>.keep[data-save]{position:sticky;bottom:0;z-index:1}
+.saut .body>.keep[data-save]{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 8px var(--sky),0 40px 0 8px var(--sky)}
