@@ -4,7 +4,9 @@ import { load } from "./store.js";
 import { addJumper } from "./jumper.js";
 import { spotsMap } from "./map.js";
 import { glass, searchScreen } from "./search.js";
-import { openJump, openBackup, safe, day } from "./saut.js";
+import { openJump, openBackup } from "./saut.js";
+import { gearScreen } from "./materiel.js";
+import { safe, day } from "./champs.js";
 
 const search = { id: "recherche", title: "Rechercher", empty: "" };
 document.getElementById("glass").innerHTML = glass;
@@ -102,10 +104,10 @@ function open(section, back = 0) {
     const copy = page.querySelector(".copy");
     if (copy) copy.onclick = () => openBackup(page, again);
   }
-  const fill = section === search ? searchScreen : section.id === "spots" ? spotsMap : null;
+  const fill = section === search ? searchScreen : { spots: spotsMap, materiel: gearScreen }[section.id];
   if (fill) {
     const root = document.createElement("div");
-    root.className = section === search ? "finder" : "atlas";
+    root.className = section === search ? "finder" : section.id === "spots" ? "atlas" : "shed";
     page.querySelector(".empty").replaceWith(root);
     fill(root);
   }

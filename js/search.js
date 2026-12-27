@@ -1,7 +1,8 @@
 // Les jumelles : retrouver un saut. Un critère = un test ici et un champ dans l'écran.
 import { objects, kinds } from "./sections.js";
 import { load } from "./store.js";
-import { openJump, safe, plain, day } from "./saut.js";
+import { openJump } from "./saut.js";
+import { safe, plain, day } from "./champs.js";
 
 export const glass = `<svg viewBox="0 0 44 40" aria-hidden="true"><path fill="currentColor" d="M9 4h8a2 2 0 0 1 2 2v5h6V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5l5 14a9 9 0 1 1-17.5 5h-5A9 9 0 1 1 2 25L7 11V6a2 2 0 0 1 2-2z"/><circle cx="10.5" cy="28" r="4.5" fill="var(--sky)"/><circle cx="33.5" cy="28" r="4.5" fill="var(--sky)"/></svg>`;
 

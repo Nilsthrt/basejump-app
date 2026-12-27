@@ -9,6 +9,8 @@ Application BASE jump pour iPhone. Site statique, sans compilation, publié par 
 - `js/map.js` : la carte des spots ; fond dans `data/world.json` (Natural Earth, domaine public)
 - `js/spots.js` : les spots, avec statut et source
 - `js/saut.js` : la fiche d'un saut (grille du carnet), l'ajout, et la copie de sauvegarde
+- `js/champs.js` : la saisie partagée (un champ, pas à pas, tout modifier)
+- `js/materiel.js` : équipements, extracteurs, tenues, accessoires, et les sauts faits avec
 - `js/search.js` : les jumelles (recherche d'un saut)
 - `js/app.js` : ouverture des menus et mises à jour
 - `css/app.css` : apparence

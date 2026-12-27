@@ -1,18 +1,12 @@
 // Fiche d'un saut : les données du carnet papier, sous le décor de sa catégorie. Tout se modifie en le touchant.
 import { kinds } from "./sections.js";
+import { safe, day, today, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
+import { offers, readItems, about } from "./materiel.js";
 import { load, save } from "./store.js";
 import { spots } from "./spots.js";
 import { details } from "./details.js";
 import { scenes } from "./scenes.js";
 import { addJumper } from "./jumper.js";
-
-export const safe = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-export const plain = text => String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-export const day = (iso, month = "short") => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month, year: "numeric", timeZone: "UTC" }).format(new Date(iso));
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const arrow = '<svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>';
-const num = text => { const n = parseFloat(String(text).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : null; };
-const fr = n => n.toLocaleString("fr-FR");
 
 const duration = s => {
   const m = Math.floor(s / 60), r = Math.round((s - m * 60) * 10) / 10;
@@ -30,7 +24,7 @@ const known = spots.flatMap(s => {
 // Les données du carnet papier. `zone` : place sur la page. L'ordre est celui de la saisie pas à pas.
 const FIELDS = [
   { key: "number", name: "Saut n°", type: "number" },
-  { key: "place", name: "Lieu", type: "place", hint: "Spot ou autre lieu" },
+  { key: "place", name: "Lieu", type: "place", known, hint: "Spot ou autre lieu" },
   { key: "date", name: "Date", type: "date" },
   { key: "object", name: "Catégorie", type: "kind" },
   { key: "height", name: "Hauteur", zone: "chiffres", type: "metres", show: j => j.height && `${fr(j.height)}<small>m</small>` },
@@ -40,9 +34,9 @@ const FIELDS = [
   { key: "slider", name: "Glisseur", zone: "details", type: "choice", of: ["Glisseur haut", "Glisseur bas"], show: j => j.slider && safe(j.slider.replace("Glisseur ", "").replace(/^./, c => c.toUpperCase())) },
   { key: "opening", name: "Ouverture", zone: "details", type: "text", quick: ["Axée", "Décalée à gauche", "Décalée à droite", "180°"], hint: "Axée" },
   { key: "landing", name: "Posé", zone: "details", type: "text", hint: "Lieu du posé" },
-  { key: "gear", name: "Matériel", zone: "details", type: "text", hint: "#1", keep: true },
-  { key: "extras", name: "Accessoires", zone: "details", type: "text", hint: "Snatch 36", keep: true },
-  { key: "suit", name: "Vêtement", zone: "details", type: "text", hint: "Tenue portée", keep: true },
+  { key: "gear", name: "Matériel", zone: "details", type: "text", hint: "#1", keep: true, quick: () => offers("rig"), show: j => safe([j.gear, about(j.gear)].filter(Boolean).join(" ")) },
+  { key: "extras", name: "Accessoires", zone: "details", type: "text", many: true, hint: "Snatch 36, casque…", keep: true, quick: () => offers("pilot", "other") },
+  { key: "suit", name: "Vêtement", zone: "details", type: "text", hint: "Tenue portée", keep: true, quick: () => offers("suit") },
   { key: "friends", name: "Amis", zone: "details", type: "text", many: true, hint: "Prénoms, avec des virgules" },
   { key: "notes", name: "Description", type: "long" },
 ];
@@ -51,104 +45,6 @@ const FIELDS = [
 function totals(jump, jumps) {
   const all = [...jumps.filter(j => j.id !== jump.id), jump].filter(j => j.number <= jump.number);
   return `<p class="totals" aria-label="Totaux à ce saut">${kinds.map(k => `<span${k.id === jump.object ? ' class="on"' : ""}>${k.letter} <b>${all.filter(j => j.object === k.id).length}</b></span>`).join("")}</p>`;
-}
-
-function overlay(host, name, html) {
-  const box = document.createElement("section");
-  box.className = `fiche ${name}`;
-  box.innerHTML = html;
-  const before = [...host.children].filter(el => !el.inert), from = document.activeElement;
-  for (const el of before) el.inert = true;
-  host.append(box);
-  return { box, end() { for (const el of before) el.inert = false; box.remove(); if (from?.isConnected) from.focus({ preventScroll: true }); } };
-}
-
-// Un champ en plein écran, saisie tout en haut : le clavier ne la recouvre jamais.
-function edit(field, jump, jumps, host, done, guide) {
-  const value = jump[field.key];
-  const control = {
-    number: () => `<input name="a" type="text" inputmode="numeric" value="${value}">`,
-    metres: () => `<label class="unit"><input name="a" type="text" inputmode="decimal" value="${value ?? ""}"><span>mètres</span></label><p>La paroi, avant le premier relief.</p>`,
-    date: () => `<input name="a" type="date" value="${value ?? ""}">`,
-    kind: () => `<div class="kinds">${kinds.map(k => `<button type="button" data-kind="${k.id}" aria-pressed="${k.id === value}">${k.title}</button>`).join("")}</div>`,
-    choice: () => `<div class="kinds">${field.of.map(o => `<button type="button" data-choice="${o}" aria-pressed="${o === value}">${o}</button>`).join("")}</div>`,
-    duration: () => `<div class="pair"><label class="unit"><input name="a" type="text" inputmode="numeric" value="${value == null ? "" : Math.floor(value / 60) || ""}"><span>min</span></label><label class="unit"><input name="b" type="text" inputmode="decimal" value="${value == null ? "" : fr(Math.round((value % 60) * 10) / 10)}"><span>s</span></label></div>`,
-    wind: () => `<div class="pair"><label class="unit"><span>de</span><input name="a" type="text" inputmode="decimal" value="${value?.[0] ?? ""}"></label><label class="unit"><span>à</span><input name="b" type="text" inputmode="decimal" value="${value?.[1] ?? ""}"><span>km/h</span></label></div>`,
-    long: () => `<textarea name="a" maxlength="2000">${safe(value ?? "")}</textarea>`,
-  }[field.type] ?? (() => `<input name="a" type="text" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="${field.hint ?? ""}" value="${safe(value ?? "")}">`);
-  const { box, end } = overlay(host, "edit", `<form><div class="top"><button type="button" ${guide ? "data-stop>Terminer" : "data-cancel>Annuler"}</button>${field.type === "kind" ? "" : `<button type="submit">${guide && guide.at < guide.of ? "Suivant" : "OK"}</button>`}</div>${guide ? `<div class="steps" role="img" aria-label="Étape ${guide.at} sur ${guide.of}">${Array.from({ length: guide.of }, (_, i) => `<i${i < guide.at ? ' class="on"' : ""}></i>`).join("")}</div>` : ""}
-    <h1>${field.title ?? field.name}</h1>${control()}<p class="wrong" role="alert"></p><div class="quick"></div></form>`);
-  const form = box.querySelector("form"), quick = box.querySelector(".quick"), wrong = box.querySelector(".wrong");
-  const input = form.elements.a;
-  input?.setAttribute("aria-label", field.name);
-  if (form.elements.b) form.elements.b.setAttribute("aria-label", field.type === "wind" ? "Vent maximum" : "Secondes");
-  let stop = false;
-  const finish = change => { end(); done(change, stop); };
-
-  // Propositions : choix rapides, puis ce qui a déjà été écrit dans ce carnet.
-  let offers = [];
-  function suggest() {
-    if (field.type !== "text" && field.type !== "place") return;
-    const typed = field.many ? input.value.split(",").pop().trim() : input.value.trim();
-    const used = [...jumps].sort((a, b) => b.number - a.number).map(j => j[field.key]).filter(Boolean).flatMap(v => field.many ? v.split(",").map(t => t.trim()) : [v]);
-    const names = [...new Set([...(field.quick ?? []), ...used])].map(name => ({ name }));
-    if (field.type === "place") names.push(...known.filter(k => !names.some(n => n.name === k.name)));
-    const has = field.many ? input.value.split(",").map(t => plain(t).trim()) : [];
-    const words = plain(typed).split(/[\s,'-]+/).filter(Boolean), same = plain(typed) === plain(value);
-    offers = names.filter(n => !has.includes(plain(n.name)) && (same && field.type !== "place" || words.every(w => plain(n.name).split(/[\s,'-]+/).some(p => p.startsWith(w))))).slice(0, 6);
-    quick.innerHTML = offers.map((o, i) => `<button type="button" data-offer="${i}">${safe(o.name)}</button>`).join("");
-  }
-  input?.addEventListener("input", () => { wrong.textContent = ""; suggest(); });
-  suggest();
-
-  box.addEventListener("click", event => {
-    const b = event.target.closest("button");
-    if (!b) return;
-    if ("cancel" in b.dataset) end();
-    else if ("stop" in b.dataset) { stop = true; form.requestSubmit(); }
-    else if (b.dataset.kind) finish({ object: b.dataset.kind });
-    // Toucher le choix déjà fait l'enlève.
-    else if (b.dataset.choice) finish({ [field.key]: b.dataset.choice === value ? undefined : b.dataset.choice });
-    else if (b.dataset.offer) {
-      const offer = offers[b.dataset.offer];
-      if (field.type === "place") {
-        const spot = known.find(k => k.name === offer.name);
-        finish(spot ? { place: spot.name, object: spot.object, height: spot.height ?? undefined } : { place: offer.name });
-      } else if (field.many) {
-        input.value = [...input.value.split(",").slice(0, -1).map(t => t.trim()), offer.name].join(", ") + ", ";
-        input.focus(); suggest();
-      } else { input.value = offer.name; finish({ [field.key]: offer.name }); }
-    }
-  });
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    if (!input) return finish({});
-    const a = input.value.trim(), b = form.elements.b?.value.trim() ?? "";
-    const refuse = text => { stop = false; wrong.textContent = text; };
-    if (field.type === "number") {
-      if (!/^[1-9]\d{0,5}$/.test(a)) return refuse("Entre un numéro, à partir de 1.");
-      if (jumps.some(j => j.id !== jump.id && j.number === Number(a))) return refuse(`Le saut ${a} existe déjà.`);
-      return finish({ number: Number(a) });
-    }
-    if (field.type === "metres") {
-      if (a && !num(a)) return refuse("Entre une hauteur en mètres.");
-      return finish({ height: a ? num(a) : undefined });
-    }
-    if (field.type === "duration") {
-      if ((a && num(a) === null) || (b && num(b) === null)) return refuse("Entre des chiffres seulement.");
-      return finish({ time: a || b ? (num(a) ?? 0) * 60 + (num(b) ?? 0) : undefined });
-    }
-    if (field.type === "wind") {
-      if ((a && num(a) === null) || (b && num(b) === null)) return refuse("Entre des chiffres seulement.");
-      const list = [a, b].filter(Boolean).map(num).sort((x, y) => x - y);
-      return finish({ wind: list.length ? [list[0], list.at(-1)] : undefined });
-    }
-    const spot = field.type === "place" && a !== value && known.find(k => plain(k.name) === plain(a));
-    if (spot) return finish({ place: spot.name, object: spot.object, height: spot.height ?? undefined });
-    const text = field.many ? a.split(",").map(t => t.trim()).filter(Boolean).join(", ") : a;
-    finish({ [field.key]: text || undefined });
-  });
-  if (field.type !== "date") input?.focus({ preventScroll: true });
 }
 
 const decor = scene => `<svg class="decor" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>`;
@@ -176,7 +72,6 @@ export function openJump(id, host, { object, close } = {}) {
   let scenery;
   const at = key => FIELDS.findIndex(f => f.key === key);
   const missing = () => FIELDS.filter(f => f.type !== "kind" && jump[f.key] == null);
-  const refused = "Le téléphone n'a pas pu enregistrer.";
 
   function apply(change) {
     const next = { ...jump, ...change };
@@ -185,40 +80,7 @@ export function openJump(id, host, { object, close } = {}) {
     jump = next; sure = false;
     return touched = true;
   }
-  // Saisie pas à pas : un champ par écran, « Suivant » passe ce qu'on ne sait pas.
-  function guide(fields) {
-    const step = n => edit(fields[n], jump, data.jumps, host, (change, stop) => {
-      const ok = apply(change);
-      let next = n + 1;
-      // La hauteur vient d'être remplie par le spot : inutile de la redemander.
-      while (fields[n].key === "place" && fields[next] && jump[fields[next].key] != null) next++;
-      ok && !stop && next < fields.length ? step(next) : draw(ok ? "" : refused);
-    }, { at: n + 1, of: fields.length });
-    if (fields.length) step(0);
-  }
-  // Tout le saut en liste, pour corriger ou supprimer.
-  function modify() {
-    const { box: sheet, end: shut } = overlay(host, "modif", "");
-    const rows = (message = "") => {
-      const top = sheet.querySelector(".rows")?.scrollTop ?? 0;
-      sheet.innerHTML = `<div class="top"><h1>Modifier</h1><button type="button" data-ok>OK</button></div><div class="rows">${FIELDS.map((f, i) => {
-        const value = f.key === "object" ? kinds.find(k => k.id === jump.object)?.title : f.key === "date" ? jump.date && day(jump.date) : f.show ? f.show(jump) : jump[f.key] && safe(jump[f.key]);
-        return `<button type="button" data-field="${i}"><span>${f.name}</span><b>${value || "+"}</b></button>`;
-      }).join("")}${fresh ? "" : `<button type="button" class="drop" data-delete>${sure ? `Effacer le saut ${jump.number} pour de bon` : "Supprimer ce saut"}</button>`}</div><p class="wrong" role="alert">${message}</p>`;
-      sheet.querySelector(".rows").scrollTop = top;
-    };
-    sheet.addEventListener("click", event => {
-      const b = event.target.closest("button");
-      if (!b) return;
-      if (b.dataset.field) edit(FIELDS[b.dataset.field], jump, data.jumps, host, change => rows(apply(change) ? "" : refused));
-      else if ("delete" in b.dataset) {
-        if (!sure) { sure = true; rows(); }
-        else if (store(null)) { shut(); leave(); } else rows(refused);
-      } else { sure = false; shut(); draw(); }
-    });
-    rows();
-    sheet.querySelector("[data-ok]").focus({ preventScroll: true });
-  }
+  const tools = { item: () => jump, list: () => data.jumps, host, apply, done: message => draw(message) };
   // Le décor de la catégorie, le même que sur sa page. Redessiné seulement si elle change.
   function hero() {
     const scene = scenes[jump.object], top = box.querySelector(".hero");
@@ -243,7 +105,7 @@ export function openJump(id, host, { object, close } = {}) {
     // Seulement ce qui est rempli : le reste attend derrière « Compléter ».
     const zone = name => {
       const html = FIELDS.map((f, i) => {
-        const value = f.zone === name && jump[f.key] != null && (f.show ? f.show(jump) : safe(jump[f.key]));
+        const value = f.zone === name && shown(f, jump);
         return value ? `<button type="button" data-field="${i}"><b>${value}</b><span>${f.name}</span></button>` : "";
       }).join("");
       return html && `<div class="${name}">${html}</div>`;
@@ -260,16 +122,16 @@ export function openJump(id, host, { object, close } = {}) {
   box.addEventListener("click", event => {
     const b = event.target.closest("button");
     if (!b) return;
-    if (b.dataset.pick) { apply({ object: b.dataset.pick }); draw(); guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")]); }
+    if (b.dataset.pick) { apply({ object: b.dataset.pick }); draw(); guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")], tools); }
     else if (b.dataset.field) edit(FIELDS[b.dataset.field], jump, data.jumps, host, change => draw(apply(change) ? "" : refused));
-    else if ("fill" in b.dataset) guide([...missing()].sort((a, c) => (c.key === "place") - (a.key === "place")));
-    else if ("modify" in b.dataset) modify();
+    else if ("fill" in b.dataset) guide([...missing()].sort((a, c) => (c.key === "place") - (a.key === "place")), tools);
+    else if ("modify" in b.dataset) modify(FIELDS, { ...tools, remove: fresh ? null : { ask: "Supprimer ce saut", sure: `Effacer le saut ${jump.number} pour de bon`, run: () => store(null) && (leave(), true) } });
     else if ("save" in b.dataset) store(jump) ? leave() : draw(refused);
     else if (fresh && touched && !sure) { sure = true; draw("Saut non enregistré. Touche encore Retour pour l'abandonner."); if (!jump.object) leave(); }
     else leave();
   });
   draw();
-  if (fresh && jump.object) guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")]);
+  if (fresh && jump.object) guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")], tools);
   else box.querySelector(".back").focus({ preventScroll: true });
 }
 
@@ -290,7 +152,8 @@ function read(raw) {
     if (Array.isArray(j.wind) && j.wind.length === 2 && j.wind.every(Number.isFinite)) out.wind = j.wind;
     return out;
   });
-  return { version: 1, jumps };
+  // Une copie d'avant la partie Matériel ne l'efface pas.
+  return { ...load(), version: 1, jumps, ...(Array.isArray(data.items) && { items: readItems(data.items) }) };
 }
 
 export function openBackup(host, close) {
@@ -300,7 +163,7 @@ export function openBackup(host, close) {
   const draw = (message = "") => {
     const count = load().jumps.length;
     box.innerHTML = `<div class="top"><button type="button" class="back">${arrow}Sauts</button></div><h1>Copie du carnet</h1>
-      <p>Tes ${s(count)} sont gardés sur ce téléphone seulement. Une copie permet de les retrouver si tu changes de téléphone ou supprimes l'app.</p>
+      <p>Tes ${s(count)} et ton matériel sont gardés sur ce téléphone seulement. Une copie permet de tout retrouver si tu changes de téléphone ou supprimes l'app.</p>
       <button type="button" class="keep" data-out>Sauvegarder une copie</button>
       ${waiting ? `<button type="button" class="keep line" data-yes>Remplacer mes ${s(count)} par les ${s(waiting.jumps.length)} de la copie</button>` : '<label class="keep line">Relire une copie<input type="file" accept=".json,application/json"></label>'}
       <p class="wrong" role="alert">${message}</p>`;

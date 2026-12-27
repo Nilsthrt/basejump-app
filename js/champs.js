@@ -1,0 +1,178 @@
+// Saisie partagée par les sauts et le matériel : un champ, une suite de champs, ou tout en liste.
+import { kinds } from "./sections.js";
+
+export const safe = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+export const plain = text => String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const day = (iso, month = "short") => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month, year: "numeric", timeZone: "UTC" }).format(new Date(iso));
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export const arrow = '<svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>';
+const num = text => { const n = parseFloat(String(text).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : null; };
+export const fr = n => n.toLocaleString("fr-FR");
+
+export const COLORS = {
+  noir: ["Noir", "#241a24"], blanc: ["Blanc", "#fbf6ec"], gris: ["Gris", "#8f8a90"], rouge: ["Rouge", "#c22f2a"], orange: ["Orange", "#f4633a"],
+  jaune: ["Jaune", "#f3b52f"], vert: ["Vert", "#4d8a4b"], bleu: ["Bleu", "#2c6aa8"], violet: ["Violet", "#6c3b8c"], rose: ["Rose", "#e27a9c"],
+};
+export const refused = "Le téléphone n'a pas pu enregistrer.";
+
+export function overlay(host, name, html) {
+  const box = document.createElement("section");
+  box.className = `fiche ${name}`;
+  box.innerHTML = html;
+  const before = [...host.children].filter(el => !el.inert), from = document.activeElement;
+  for (const el of before) el.inert = true;
+  host.append(box);
+  return { box, end() { for (const el of before) el.inert = false; box.remove(); if (from?.isConnected) from.focus({ preventScroll: true }); } };
+}
+
+// Un champ en plein écran, saisie tout en haut : le clavier ne la recouvre jamais.
+export function edit(field, jump, jumps, host, done, guide) {
+  const value = jump[field.key];
+  const control = {
+    number: () => `<input name="a" type="text" inputmode="numeric" value="${value}">`,
+    metres: () => `<label class="unit"><input name="a" type="text" inputmode="decimal" value="${value ?? ""}"><span>mètres</span></label><p>La paroi, avant le premier relief.</p>`,
+    size: () => `<label class="unit"><input name="a" type="text" inputmode="decimal" value="${value ?? ""}"><span>${field.unit}</span></label>`,
+    colors: () => `<div class="colors">${Object.entries(COLORS).map(([id, [name, hex]]) => `<button type="button" data-color="${id}" aria-pressed="${(value ?? []).includes(id)}"><i style="background:${hex}"></i>${name}</button>`).join("")}</div><p>Une ou deux couleurs.</p>`,
+    date: () => `<input name="a" type="date" value="${value ?? ""}">`,
+    kind: () => `<div class="kinds">${kinds.map(k => `<button type="button" data-kind="${k.id}" aria-pressed="${k.id === value}">${k.title}</button>`).join("")}</div>`,
+    choice: () => `<div class="kinds">${field.of.map(o => `<button type="button" data-choice="${o}" aria-pressed="${o === value}">${o}</button>`).join("")}</div>`,
+    duration: () => `<div class="pair"><label class="unit"><input name="a" type="text" inputmode="numeric" value="${value == null ? "" : Math.floor(value / 60) || ""}"><span>min</span></label><label class="unit"><input name="b" type="text" inputmode="decimal" value="${value == null ? "" : fr(Math.round((value % 60) * 10) / 10)}"><span>s</span></label></div>`,
+    wind: () => `<div class="pair"><label class="unit"><span>de</span><input name="a" type="text" inputmode="decimal" value="${value?.[0] ?? ""}"></label><label class="unit"><span>à</span><input name="b" type="text" inputmode="decimal" value="${value?.[1] ?? ""}"><span>km/h</span></label></div>`,
+    long: () => `<textarea name="a" maxlength="2000">${safe(value ?? "")}</textarea>`,
+  }[field.type] ?? (() => `<input name="a" type="text" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="${field.hint ?? ""}" value="${safe(value ?? "")}">`);
+  const { box, end } = overlay(host, "edit", `<form><div class="top"><button type="button" ${guide ? "data-stop>Terminer" : "data-cancel>Annuler"}</button>${field.type === "kind" ? "" : `<button type="submit">${guide && guide.at < guide.of ? "Suivant" : "OK"}</button>`}</div>${guide ? `<div class="steps" role="img" aria-label="Étape ${guide.at} sur ${guide.of}">${Array.from({ length: guide.of }, (_, i) => `<i${i < guide.at ? ' class="on"' : ""}></i>`).join("")}</div>` : ""}
+    <h1>${field.title ?? field.name}</h1>${control()}<p class="wrong" role="alert"></p><div class="quick"></div></form>`);
+  const form = box.querySelector("form"), quick = box.querySelector(".quick"), wrong = box.querySelector(".wrong");
+  const input = form.elements.a;
+  input?.setAttribute("aria-label", field.name);
+  if (form.elements.b) form.elements.b.setAttribute("aria-label", field.type === "wind" ? "Vent maximum" : "Secondes");
+  let stop = false, picked = field.type === "colors" ? [...(value ?? [])] : [];
+  const finish = change => { end(); done(change, stop); };
+
+  // Propositions : choix rapides, puis ce qui a déjà été écrit dans ce carnet.
+  let offers = [], whole = false;
+  function suggest() {
+    if (field.type !== "text" && field.type !== "place") return;
+    const typed = field.many ? input.value.split(",").pop().trim() : input.value.trim();
+    const used = [...jumps].sort((a, b) => b.number - a.number).map(j => j[field.key]).filter(Boolean).flatMap(v => field.many ? v.split(",").map(t => t.trim()) : [v]);
+    // Un choix rapide est un texte, ou { name, about } pour ajouter une précision.
+    const ready = (typeof field.quick === "function" ? field.quick() : field.quick ?? []).map(q => q.name ? q : { name: q });
+    const names = [...ready, ...[...new Set(used)].filter(u => !ready.some(q => q.name === u)).map(name => ({ name }))];
+    whole = names.some(n => plain(n.name) === plain(typed));
+    if (field.type === "place") names.push(...field.known.filter(k => !names.some(n => n.name === k.name)));
+    const has = field.many ? input.value.split(",").map(t => plain(t).trim()) : [];
+    const words = plain(typed).split(/[\s,'-]+/).filter(Boolean), same = plain(typed) === plain(value);
+    offers = names.filter(n => !has.includes(plain(n.name)) && (same && field.type !== "place" || words.every(w => plain(`${n.name} ${n.about ?? ""}`).split(/[\s,'-]+/).some(p => p.startsWith(w))))).slice(0, 6);
+    quick.innerHTML = offers.map((o, i) => `<button type="button" data-offer="${i}">${safe(o.name)}${o.about ? `<span>${safe(o.about)}</span>` : ""}</button>`).join("");
+  }
+  input?.addEventListener("input", () => { wrong.textContent = ""; suggest(); });
+  suggest();
+
+  box.addEventListener("click", event => {
+    const b = event.target.closest("button");
+    if (!b) return;
+    if ("cancel" in b.dataset) end();
+    else if ("stop" in b.dataset) { stop = true; form.requestSubmit(); }
+    else if (b.dataset.kind) finish({ object: b.dataset.kind });
+    // Toucher le choix déjà fait l'enlève.
+    else if (b.dataset.choice) finish({ [field.key]: b.dataset.choice === value ? undefined : b.dataset.choice });
+    else if (b.dataset.color) {
+      // Deux au plus : la troisième remplace la plus ancienne.
+      b.setAttribute("aria-pressed", !picked.includes(b.dataset.color));
+      picked = picked.includes(b.dataset.color) ? picked.filter(c => c !== b.dataset.color) : [...picked, b.dataset.color].slice(-2);
+      for (const c of box.querySelectorAll("[data-color]")) c.setAttribute("aria-pressed", picked.includes(c.dataset.color));
+    }
+    else if (b.dataset.offer) {
+      const offer = offers[b.dataset.offer];
+      if (field.type === "place") {
+        const spot = field.known.find(k => k.name === offer.name);
+        finish(spot ? { place: spot.name, object: spot.object, height: spot.height ?? undefined } : { place: offer.name });
+      } else if (field.many) {
+        // Un mot entamé est remplacé, un nom complet est gardé.
+        const said = input.value.split(",").map(t => t.trim()).filter(Boolean);
+        if (said.length && !whole && !/,\s*$/.test(input.value)) said.pop();
+        input.value = [...said, offer.name].join(", ") + ", ";
+        input.focus(); suggest();
+      } else { input.value = offer.name; finish({ [field.key]: offer.name }); }
+    }
+  });
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (field.type === "colors") return finish({ [field.key]: picked.length ? picked : undefined });
+    if (!input) return finish({});
+    const a = input.value.trim(), b = form.elements.b?.value.trim() ?? "";
+    const refuse = text => { stop = false; wrong.textContent = text; };
+    if (field.type === "number") {
+      if (!/^[1-9]\d{0,5}$/.test(a)) return refuse("Entre un numéro, à partir de 1.");
+      if (jumps.some(j => j.id !== jump.id && j.number === Number(a))) return refuse(`${field.one ?? "Le saut "}${a} existe déjà.`);
+      return finish({ number: Number(a) });
+    }
+    if (field.type === "metres") {
+      if (a && !num(a)) return refuse("Entre une hauteur en mètres.");
+      return finish({ height: a ? num(a) : undefined });
+    }
+    if (field.type === "size") {
+      if (a && !num(a)) return refuse("Entre un nombre.");
+      return finish({ [field.key]: a ? num(a) : undefined });
+    }
+    if (field.type === "duration") {
+      if ((a && num(a) === null) || (b && num(b) === null)) return refuse("Entre des chiffres seulement.");
+      return finish({ time: a || b ? (num(a) ?? 0) * 60 + (num(b) ?? 0) : undefined });
+    }
+    if (field.type === "wind") {
+      if ((a && num(a) === null) || (b && num(b) === null)) return refuse("Entre des chiffres seulement.");
+      const list = [a, b].filter(Boolean).map(num).sort((x, y) => x - y);
+      return finish({ wind: list.length ? [list[0], list.at(-1)] : undefined });
+    }
+    const spot = field.type === "place" && a !== value && field.known.find(k => plain(k.name) === plain(a));
+    if (spot) return finish({ place: spot.name, object: spot.object, height: spot.height ?? undefined });
+    const text = field.many ? a.split(",").map(t => t.trim()).filter(Boolean).join(", ") : a;
+    const wrongText = field.check?.(text, jump);
+    if (wrongText) return refuse(wrongText);
+    finish({ [field.key]: text || undefined });
+  });
+  if (field.type !== "date") input?.focus({ preventScroll: true });
+}
+
+// Saisie pas à pas : un champ par écran, « Suivant » passe ce qu'on ne sait pas.
+// `item()` rend l'objet à jour, `list()` ceux du même genre, `apply(change)` garde la réponse.
+export function guide(fields, { item, list, host, apply, done }) {
+  const step = n => edit(fields[n], item(), list(), host, (change, stop) => {
+    const ok = apply(change);
+    let next = n + 1;
+    // La hauteur vient d'être remplie par le spot : inutile de la redemander.
+    while (fields[n].key === "place" && fields[next] && item()[fields[next].key] != null) next++;
+    ok && !stop && next < fields.length ? step(next) : done(ok ? "" : refused);
+  }, { at: n + 1, of: fields.length });
+  if (fields.length) step(0);
+}
+
+export const shown = (field, item) => {
+  const value = item[field.key];
+  if (value == null) return "";
+  if (field.show) return field.show(item);
+  return field.type === "kind" ? kinds.find(k => k.id === value).title : field.type === "date" ? day(value) : field.type === "size" ? `${fr(value)}<small>${field.unit}</small>` : safe(value);
+};
+
+// Tout en liste, pour corriger ou supprimer. `remove` absent : rien à supprimer encore.
+export function modify(fields, { item, list, host, apply, done, remove }) {
+  const { box, end } = overlay(host, "modif", "");
+  let sure = false;
+  const rows = (message = "") => {
+    const top = box.querySelector(".rows")?.scrollTop ?? 0;
+    box.innerHTML = `<div class="top"><h1>Modifier</h1><button type="button" data-ok>OK</button></div><div class="rows">${fields.map((f, i) =>
+      `<button type="button" data-field="${i}"><span>${f.name}</span><b>${shown(f, item()) || "+"}</b></button>`).join("")}${remove ? `<button type="button" class="drop" data-delete>${sure ? remove.sure : remove.ask}</button>` : ""}</div><p class="wrong" role="alert">${message}</p>`;
+    box.querySelector(".rows").scrollTop = top;
+  };
+  box.addEventListener("click", event => {
+    const b = event.target.closest("button");
+    if (!b) return;
+    if (b.dataset.field) edit(fields[b.dataset.field], item(), list(), host, change => { sure = false; rows(apply(change) ? "" : refused); });
+    else if ("delete" in b.dataset) {
+      if (!sure) { sure = true; rows(); }
+      else { end(); remove.run() || done(refused); }
+    } else { end(); done(""); }
+  });
+  rows();
+  box.querySelector("[data-ok]").focus({ preventScroll: true });
+}
