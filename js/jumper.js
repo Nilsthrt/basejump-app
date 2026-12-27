@@ -185,130 +185,253 @@ function opening(t, facing) {
 }
 
 // La course, de profil vers la gauche. `stride` avance avec la distance, `effort` retombe à l'arrêt.
-function runner(stride, effort) {
+function runner(stride, effort, walking = false) {
+  const [swing, bendy, reach, crook, tip] = walking ? [0.5, 0.55, 0.45, 0.3, -1] : [0.85, 1.1, 0.9, 1.2, -9];
   const line = (points, width) => `<path d="M${points.map(p => p.map(n1).join(" ")).join("L")}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const step = ([x, y], length, angle) => [x - length * Math.sin(angle), y + length * Math.cos(angle)];
   const leg = phase => {
-    const thigh = 0.85 * Math.sin(phase) * effort + 0.12, knee = step([53, 55], 21, thigh);
-    const foot = step(knee, 21, thigh - (0.25 + 1.1 * Math.max(0, Math.cos(phase))) * effort - 0.12);
+    const thigh = swing * Math.sin(phase) * effort + 0.12, knee = step([53, 55], 21, thigh);
+    const foot = step(knee, 21, thigh - (0.25 + bendy * Math.max(0, Math.cos(phase))) * effort - 0.12);
     return line([[53, 55], knee, foot, [foot[0] - 5, foot[1]]], 9.5);
   };
   const arm = phase => {
-    const upper = 0.9 * Math.sin(phase) * effort + 0.1, elbow = step([51, 31], 14, upper);
-    return line([[51, 31], elbow, step(elbow, 13, upper + 0.2 + 1.2 * effort)], 7);
+    const upper = reach * Math.sin(phase) * effort + 0.1, elbow = step([51, 31], 14, upper);
+    return line([[51, 31], elbow, step(elbow, 13, upper + 0.2 + crook * effort)], 7);
   };
-  return `<g transform="rotate(${n1(-9 * effort)} 53 95)">${arm(stride)}${leg(stride + Math.PI)}
+  return `<g transform="rotate(${n1(tip * effort)} 53 95)">${arm(stride)}${leg(stride + Math.PI)}
     <rect x="56" y="24" width="11" height="25" rx="5" fill="var(--suit)"/>${line([[51, 30], [53, 52]], 17)}${leg(stride)}${arm(stride + Math.PI)}
     <circle cx="48" cy="12" r="10" fill="currentColor"/><path d="M38.5 11.5H47V16H39.5z" fill="var(--visor)"/></g>`;
+}
+
+// De dos, il grimpe : mains et pieds avancent en croix.
+function climber(phase) {
+  const w = Math.sin(phase);
+  const arm = n => stroke([[n * 7, 0], [n * 17, -9 - 7 * n * w], [n * 10, -25 - 10 * n * w]], 7);
+  const leg = n => stroke([[n * 5, 24], [n * 14, 36 + 7 * n * w], [n * 8, 54 + 9 * n * w]], 9.5);
+  return `<g transform="translate(0 -23)">${leg(-1)}${leg(1)}${arm(-1)}${arm(1)}<path d="M0 0V20" stroke="currentColor" stroke-width="20" stroke-linecap="round"/>
+    <rect x="-7.5" y="-5" width="15" height="25" rx="5" fill="var(--suit)"/><circle cx="0" cy="-19" r="10" fill="currentColor"/></g>`;
+}
+
+const STEP = 28; // distance parcourue pour deux pas
+const PACK = 0.6; // secondes pour ranger la voile
+// Point à la distance `d` le long d'une ligne brisée.
+function along(points, d) {
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (d <= length || i === points.length - 1) { const t = Math.min(1, d / length); return { x: mix(a[0], b[0], t), y: mix(a[1], b[1], t), end: d >= length, right: b[0] > a[0] }; }
+    d -= length;
+  }
 }
 
 // `scroller` absent : page sans saut, il reste debout.
 export function addJumper(art, spot, scroller) {
   const root = document.createElementNS("http://www.w3.org/2000/svg", "g");
   root.setAttribute("class", "jumper");
-  root.style.cssText = `color:${spot.body};--suit:${spot.suit};--visor:${spot.visor}`;
+  const colors = (body, suit, visor) => `color:${body};--suit:${suit};--visor:${visor}`;
   // Chaque pose est centrée sur le buste, pour passer de l'une à l'autre sans saccade.
-  root.innerHTML = `<path class="floor" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0"/>
-    <g class="man">
-      <g data-pose="stand"><g transform="translate(-52 -55)">${poses.stand}</g></g>
-      <g data-pose="air"></g>
-      <g data-pose="sail"></g>
-      <g data-pose="run"><g transform="translate(-2 -23)" class="drape"></g><g transform="translate(-52 -55)" class="legs"></g></g>
-    </g>`;
+  // Devant les parties sombres du décor (spot.dark), le même dessin est repris en clair.
+  root.innerHTML = `<defs><clipPath id="jumper-dark"><path clip-rule="evenodd" d="${spot.dark ?? ""}"/></clipPath><clipPath id="jumper-sill"><path/></clipPath></defs>
+    <g style="${colors(spot.body, spot.suit, spot.visor)}"><g id="jumper-all"><g class="hide">
+      <path class="floor" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0"/>
+      <g class="man">
+        <g data-pose="stand"><g transform="translate(-52 -55)">${poses.stand}</g></g>
+        <g data-pose="air"></g>
+        <g data-pose="sail"></g>
+        <g data-pose="run"><g transform="translate(-2 -23)" class="drape"></g><g transform="translate(-52 -55)" class="legs"></g></g>
+        <g data-pose="climb"></g>
+      </g></g></g></g>
+    ${spot.dark ? `<g clip-path="url(#jumper-dark)" style="${colors(spot.suit, "#f4633a", spot.body)}"><use href="#jumper-all"/></g>` : ""}`;
   art.append(root);
   const $ = selector => root.querySelector(selector);
-  const man = $(".man"), floor = $(".floor"), drape = $(".drape"), legs = $(".legs");
+  const man = $(".man"), floor = $(".floor"), drape = $(".drape"), legs = $(".legs"), hide = $(".hide"), sill = $("#jumper-sill path");
   const pose = Object.fromEntries([...man.children].map(g => [g.dataset.pose, g]));
   const flip = spot.right ? -1 : 1;
   const start = { x: spot.x, y: spot.y - 42 * SIZE };
   const last = scroller?.querySelector("li:last-child b");
   const alone = scroller?.querySelectorAll("li").length === 1;
-  let opened = 0, landed = 0, frame = 0, before = 0, clock = 0, p = null;
+  // Étapes : jump (saut), sink (il sort par le bas), leave (il repart), away (absent), arrive (il revient en haut).
+  let mode = "jump", time = 0, climbed = 0, peak = 0, low = 1;
+  let opened = 0, landed = 0, frame = 0, before = 0, clock = 0, p = 0;
+  const go = next => { mode = next; time = 0; };
+  const reset = () => { go("jump"); p = opened = landed = climbed = 0; peak = 0; };
 
   function draw(now) {
     frame = 0;
     const box = art.getBoundingClientRect();
     if (!box.width) return;
-    const passed = before ? Math.min(40, now - before) : 16;
+    const passed = before ? Math.min(40, now - before) : 16, dt = passed / 1000;
     before = 0;
+    const keepGoing = () => { before = now; request(); };
     const range = scroller ? scroller.scrollHeight - scroller.clientHeight : 0;
     const goalP = range > 0 ? clamp(scroller.scrollTop / range) : 0;
-    const keepGoing = () => { before = now; request(); };
+    const scale = Math.max(box.width / 390, box.height / 612);
+    const edge = box.width / 2 / scale, leftEdge = 195 - edge, rightEdge = 195 + edge, bottom = TOP + box.height / scale;
 
-    // Il suit le doigt, mais la voile garde son inertie : un geste brusque ne la fait pas tourner d'un coup.
-    // L'ouverture, elle, se joue seule dès qu'il arrive à sa hauteur, et se rembobine si on remonte.
-    if (p === null) p = goalP;
-    if (calm.matches) { p = goalP; opened = p >= OPEN ? 1 : 0; }
-    else if (landed === 0) {
-      const aim = Math.min(Math.max(goalP, opened > 0 ? OPEN : 0), opened < 1 ? OPEN : 1);
-      if (p !== aim) {
-        const gap = aim - p, speed = gap < 0 ? 2.4 : p < OPEN ? 1.5 : 0.31;
-        const step = Math.min(Math.abs(gap), Math.max(Math.abs(gap) * (1 - Math.exp(-passed / 70)), passed / 4000), speed * passed / 1000);
-        p = Math.abs(gap) < 0.001 ? aim : p + Math.sign(gap) * step;
-        keepGoing();
-      } else if (p === OPEN && goalP >= OPEN && opened < 1) { opened = Math.min(1, opened + passed / 2100); keepGoing(); }
-      else if (p === OPEN && goalP < OPEN && opened > 0) { opened = Math.max(0, opened - passed / 900); keepGoing(); }
+    let x = start.x, y = start.y, name = "stand", facing = flip, clip = "", ground = 0, line = "";
+    // Arrivée : à droite du dernier numéro, les pieds sur la ligne du texte. Un saut unique y est déjà.
+    let goal = null, touch = null;
+    if (last) {
+      const text = last.getBoundingClientRect(), toEnd = alone ? 0 : scroller.scrollTop - range;
+      goal = { x: (text.right - box.left - box.width / 2) / scale + 195 + 21, feet: (text.bottom + toEnd - box.top) / scale + TOP - 6 };
+      touch = { x: goal.x + RUN, y: goal.feet - 45 * SIZE };
     }
 
-    // La course se joue seule une fois au sol, et se rembobine si on remonte.
-    const grounded = p >= TOUCH && goalP >= TOUCH;
-    if (calm.matches) landed = grounded ? 1 : 0;
-    else if (grounded && landed < 1) { landed = Math.min(1, landed + passed / 1900); keepGoing(); }
-    else if (!grounded && landed > 0) { landed = Math.max(0, landed - passed / 450); keepGoing(); }
+    if (calm.matches) { mode = "jump"; p = goalP; opened = p >= OPEN ? 1 : 0; landed = p >= TOUCH ? 1 : 0; }
+    else if (mode === "jump" || mode === "sink") {
+      peak = Math.max(peak, goalP);
+      const back = goalP < peak - 0.05 || goalP < 0.01;
+      if (mode === "sink") { time += dt; if (opened > 0) opened = Math.min(1, opened + passed / 2100); keepGoing(); }
+      else if (landed > 0 || p >= TOUCH) {
+        // La course se joue seule une fois au sol ; s'il doit repartir, il la termine d'abord.
+        if (landed < 1) { landed = Math.min(1, landed + passed / (back ? 1200 : 1900)); keepGoing(); }
+        else if (back) { go("leave"); keepGoing(); }
+      } else if (back && p > 0.015 && p < TOUCH - 0.1) { go("sink"); keepGoing(); }
+      else if (p < 0.015 && back) { p = goalP; peak = goalP; }
+      else {
+        // Il suit le doigt, mais la voile garde son inertie. L'ouverture se joue seule dès qu'il arrive à sa hauteur.
+        const aim = Math.min(back ? 1 : Math.max(goalP, p), opened < 1 ? OPEN : 1);
+        if (p < aim) {
+          const gap = aim - p, step = Math.min(gap, Math.max(gap * (1 - Math.exp(-passed / 70)), passed / 4000), (p < OPEN ? 1.5 : 0.31) * dt);
+          p = gap < 0.001 ? aim : p + step;
+          keepGoing();
+        } else if (p === OPEN && opened < 1) { opened = Math.min(1, opened + passed / 2100); keepGoing(); }
+      }
+    } else if (mode === "away") {
+      low = Math.min(low, goalP);
+      // Il revient quand on arrive en haut, ou dès qu'on redescend vers les derniers sauts.
+      if (goalP < 0.22 || goalP > low + 0.04 || goalP >= TOUCH) { go("arrive"); keepGoing(); }
+    } else {
+      // S'il est attendu en bas, il presse le pas.
+      time += dt * (mode === "arrive" && goalP > 0.3 ? 1.7 : 1);
+      keepGoing();
+    }
 
-    let x = start.x, y = start.y, name = "stand";
-    if (p >= 0.015) {
-      // Arrivée : à droite du dernier numéro, les pieds sur la ligne du texte.
-      const scale = Math.max(box.width / 390, box.height / 612), text = last.getBoundingClientRect();
-      // Un saut unique reste collé en bas de l'écran : il est déjà à sa place.
-      const toEnd = alone ? 0 : scroller.scrollTop - range;
-      const goal = { x: (text.right - box.left - box.width / 2) / scale + 195 + 21, feet: (text.bottom + toEnd - box.top) / scale + TOP - 6 };
-      const touch = { x: goal.x + RUN, y: goal.feet - 45 * SIZE };
+    if ((mode === "jump" || mode === "sink") && p >= 0.015) {
       const pull = start.y + (touch.y - start.y) * 0.38, height = start.y + (touch.y - start.y) * 0.64;
+      facing = 1;
       if (landed > 0) {
         name = "run";
         const u = clamp(landed / 0.72), gone = 1 - (1 - u) ** 2;
         x = touch.x - RUN * gone;
-        y = goal.feet - 45 * SIZE;
-        const down = clamp((landed - 0.08) / 0.8);
-        drape.innerHTML = profile(down, 68, 1);
+        y = touch.y;
+        drape.innerHTML = profile(clamp((landed - 0.08) / 0.8), 68, 1);
+        drape.setAttribute("transform", "translate(-2 -23)");
         legs.innerHTML = runner(gone * 17, smooth(landed / 0.07) * (1 - smooth((u - 0.6) / 0.4)));
-        floor.setAttribute("d", `M${n1(goal.x - 9)} ${n1(goal.feet + 1.5)}H${n1(goal.x + 72)}`);
+        ground = smooth(landed * 4);
+        line = `M${n1(goal.x - 9)} ${n1(goal.feet + 1.5)}H${n1(goal.x + 72)}`;
       } else if (opened < 1) {
         name = "air";
         const f = clamp(p / OPEN), aside = clamp(f / 0.25);
         x = mix(start.x, spot.lane, aside * (2 - aside)) + ((spot.end ?? spot.lane) - spot.lane) * clamp((f - 0.25) / 0.75);
         // La voile le freine sans jamais l'arrêter : la descente continue jusqu'au virage.
         y = mix(start.y, pull, f) + (height - pull) * (1 - (1 - opened) ** 1.12);
-        if (!calm.matches) { clock += passed / 1000; keepGoing(); }
+        if (!calm.matches) { clock += dt; keepGoing(); }
         const wobble = calm.matches ? 0 : 3 * Math.sin(clock * 2.6) * (1 - smooth(opened * 4));
         pose.air.innerHTML = `<g transform="rotate(${n1(wobble)})">${opening(opened, flip)}</g>`;
       } else {
         name = "sail";
         const g = clamp((p - OPEN) / (TOUCH - OPEN));
-        if (!calm.matches) { clock += passed / 1000; keepGoing(); }
+        if (!calm.matches) { clock += dt; keepGoing(); }
         // Bras droit enfoncé, la voile s'incline et tourne ; bras relevé en sortie de virage.
-        const turn = smooth((g - 0.03) / 0.55), pull = smooth(g / 0.12) * (1 - smooth((g - 0.46) / 0.16));
+        const turn = smooth((g - 0.03) / 0.55), pulled = smooth(g / 0.12) * (1 - smooth((g - 0.46) / 0.16));
         // Juste avant le sol, les deux bras descendent ensemble : il freine.
         const flare = smooth((g - 0.8) / 0.17);
-        const roll = -15 * pull + 3 * Math.sin(clock * 1.25) * (1 - smooth((g - 0.6) / 0.2)) * smooth(g / 0.06);
+        const roll = -15 * pulled + 3 * Math.sin(clock * 1.25) * (1 - smooth((g - 0.6) / 0.2)) * smooth(g / 0.06);
         x = mix(spot.end ?? spot.lane, touch.x, smooth((g - 0.06) / 0.94));
         // La descente ralentit au freinage.
         const slow = g < 0.8 ? g * 1.12 : 0.896 + 0.104 * (1 - (1 - (g - 0.8) / 0.2) ** 2);
         y = mix(height, touch.y, slow);
-        pose.sail.innerHTML = `<g transform="rotate(${n1(roll)} 0 -120) translate(-2 -23)">${flight({ turn, right: Math.max(0.85 * pull, flare), left: flare })}</g>`;
+        pose.sail.innerHTML = `<g transform="rotate(${n1(roll)} 0 -120) translate(-2 -23)">${flight({ turn, right: Math.max(0.85 * pulled, flare), left: flare })}</g>`;
+      }
+      if (mode === "sink") {
+        y += 230 * time + 330 * time * time;
+        if (y > bottom + 70) { go("away"); low = goalP; keepGoing(); }
       }
     }
-    floor.setAttribute("opacity", n1(smooth(landed * 4)));
-    for (const key in pose) pose[key].setAttribute("opacity", key === name ? 1 : 0);
-    const turn = name === "stand" ? flip : 1;
-    man.setAttribute("transform", `translate(${n1(x)} ${n1(y)}) scale(${SIZE * turn} ${SIZE})`);
-    // Devant une partie sombre du décor, ses deux couleurs s'échangent.
-    const dark = spot.shade && name !== "stand" && x > spot.shade[0] && x < spot.shade[1];
-    root.style.color = dark ? spot.suit : spot.body;
-    root.style.setProperty("--suit", dark ? spot.body : spot.suit);
-    root.style.setProperty("--visor", dark ? spot.body : spot.visor);
 
+    // Marcher ou courir, d'une foulée réglée sur la distance.
+    const foot = (d, right, walking, effort = 1) => { name = "run"; facing = right ? -1 : 1; drape.innerHTML = ""; legs.innerHTML = runner(d / STEP * Math.PI * 2, effort, walking); };
+    const behindSill = (window, feet) => {
+      // Caché sous l'appui de la fenêtre, visible au-dessus.
+      sill.setAttribute("d", `M${window.x0} ${window.left}L${window.x1} ${window.right}V0H${window.x0}z`);
+      clip = "url(#jumper-sill)";
+      name = "climb"; facing = 1;
+      x = (window.x0 + window.x1) / 2;
+      y = feet - 42 * SIZE;
+    };
+
+    if (mode === "leave") {
+      const t = time - PACK;
+      x = goal.x; y = touch.y; facing = 1; name = "run";
+      line = `M${n1(goal.x - 9)} ${n1(goal.feet + 1.5)}H${n1(goal.x + 72)}`; ground = 1;
+      if (t < 0) {
+        // La voile rentre dans le sac.
+        const k = 1 - smooth(time / PACK);
+        drape.innerHTML = k > 0.03 ? profile(1, 68, 1) : "";
+        drape.setAttribute("transform", `translate(${n1(mix(8, -2, k))} ${n1(mix(-10, -23, k))}) scale(${k.toFixed(3)})`);
+        legs.innerHTML = runner(0, 0);
+      } else if (spot.windows) {
+        // Building : il court jusqu'à la fenêtre voisine et entre.
+        const window = spot.windows.filter(w => w.left < goal.feet - 3).at(-1) ?? spot.windows[0];
+        const mid = (window.x0 + window.x1) / 2, sillY = (window.left + window.right) / 2, before = mid - 17 - goal.x;
+        const run = Math.max(0.12, before / 105), hop = clamp((t - run) / 0.3), sink = clamp((t - run - 0.3) / 0.35);
+        if (sink > 0) { behindSill(window, sillY + 48 * smooth(sink)); pose.climb.innerHTML = climber(sink * 5); }
+        else {
+          x = mix(goal.x + before * clamp(t / run), mid, hop);
+          y = mix(touch.y, sillY - 42 * SIZE, hop) - 12 * Math.sin(Math.PI * hop);
+          foot(before * clamp(t / run) + 9 * hop, true, false, smooth(t / 0.15));
+        }
+        ground = 1 - hop;
+        if (sink >= 1) { go("away"); low = goalP; }
+      } else if (spot.ladder) {
+        // Antenna : il court au pied du pylône, puis grimpe.
+        const length = spot.ladder.x - goal.x, d = Math.min(length, 125 * t * Math.min(1, t / 0.2));
+        x = goal.x + d;
+        foot(d, true, false, smooth(t / 0.15));
+        line = `M${n1(goal.x - 9)} ${n1(goal.feet + 1.5)}H${n1(spot.ladder.x + 14)}`;
+        if (d >= length) { go("arrive"); climbed = 0; }
+      } else {
+        // Span et Earth : il court vers la gauche, derrière le numéro, et sort de l'écran.
+        const d = 135 * t * Math.min(1, t / 0.25);
+        x = goal.x - d;
+        foot(d, false, false, smooth(t / 0.15));
+        line = `M${n1(Math.min(goal.x, x) - 9)} ${n1(goal.feet + 1.5)}H${n1(mix(goal.x + 72, x + 12, smooth(d / 90)))}`;
+        if (x < leftEdge - 16) { go("away"); low = goalP; ground = 0; }
+      }
+    } else if (mode === "arrive") {
+      if (spot.windows) {
+        // Il ressort par la plus haute fenêtre, se hisse sur le toit et marche jusqu'au bord.
+        const window = spot.top, sillY = (window.left + window.right) / 2, roof = spot.path[0];
+        const rise = clamp(time / 0.4), up = clamp((time - 0.4) / 0.75), t = time - 1.15;
+        if (t < 0) {
+          behindSill(window, mix(sillY + 48, sillY, smooth(rise)) + (roof[1] - sillY) * up);
+          if (up > 0) x = mix(x, roof[0], up);
+          pose.climb.innerHTML = climber(time * 11);
+        } else walk(t, 80);
+      } else if (spot.ladder) {
+        // Il grimpe à mesure que la liste remonte, plus vite s'il est attendu en bas.
+        const from = Math.min(goal.feet, bottom + 40), reach = goalP > low + 0.04 ? 1 : clamp((0.96 - goalP) / 0.9);
+        low = Math.min(low, goalP);
+        climbed = Math.min(Math.max(reach, climbed), climbed + dt * 0.62);
+        const feet = mix(from, spot.path[0][1], climbed);
+        if (climbed < 1) { time = 0; name = "climb"; facing = 1; x = spot.ladder.x; y = feet - 42 * SIZE; pose.climb.innerHTML = climber((from - feet) / 9); }
+        else walk(time, 62);
+      } else walk(time, spot.pace ?? 66);
+    }
+    function walk(t, pace) {
+      const way = spot.windows || spot.ladder ? spot.path : [[rightEdge + 14, spot.path[0][1]], ...spot.path.slice(1)];
+      const total = way.slice(1).reduce((sum, q, i) => sum + Math.hypot(q[0] - way[i][0], q[1] - way[i][1]), 0);
+      const d = Math.min(total, pace * t), at = along(way, d);
+      x = at.x; y = at.y - 42 * SIZE;
+      foot(d, at.right, true, smooth((total - d) / 10) * smooth(t / 0.12));
+      if (d >= total) reset();
+    }
+
+    floor.setAttribute("opacity", ground.toFixed(2));
+    if (line) floor.setAttribute("d", line);
+    for (const key in pose) pose[key].setAttribute("opacity", key === name && mode !== "away" ? 1 : 0);
+    if (clip) hide.setAttribute("clip-path", clip); else hide.removeAttribute("clip-path");
+    man.setAttribute("transform", `translate(${n1(x)} ${n1(y)}) scale(${SIZE * facing} ${SIZE})`);
   }
   function request() { frame ||= requestAnimationFrame(draw); }
   scroller?.addEventListener("scroll", request, { passive: true });
