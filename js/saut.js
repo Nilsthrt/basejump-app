@@ -60,9 +60,9 @@ function askDelete(ids, host, done) {
   const gap = jumps.some(j => !ids.includes(j.id) && j.number > gone[0].number);
   let shift = gap, medias = "";
   const { box, end } = overlay(host, "ask", "");
-  const about = gone.slice(0, 6).map(j => `<p><b>Saut ${j.number}</b>${[j.place, j.date && day(j.date)].filter(Boolean).map(t => `, ${safe(t)}`).join("")}</p>`).join("") + (gone.length > 6 ? `<p>Et ${gone.length - 6} autre${gone.length > 7 ? "s" : ""}.</p>` : "");
+  const about = gone.slice(0, 6).map(j => `<p><b>Saut n°\u00a0${j.number}</b>${[j.place, j.date && day(j.date)].filter(Boolean).map(t => `, ${safe(t)}`).join("")}</p>`).join("") + (gone.length > 6 ? `<p>Et ${gone.length - 6} autre${gone.length > 7 ? "s" : ""}.</p>` : "");
   const show = (message = "") => {
-    box.innerHTML = `<h1>Supprimer ${many ? `ces ${gone.length} sauts` : `le saut ${gone[0].number}`}\u00a0?</h1><div class="gone">${about}</div><p>${many ? "Ils seront effacés" : "Il sera effacé"} pour de bon${medias && `, avec ${medias}`}.</p>
+    box.innerHTML = `<h1>Supprimer ${many ? `ces ${gone.length} sauts` : `le saut n°\u00a0${gone[0].number}`}\u00a0?</h1><div class="gone">${about}</div><p>${many ? "Ils seront effacés" : "Il sera effacé"} pour de bon${medias && `, avec ${medias}`}.</p>
       ${gap ? `<button type="button" class="tick" data-shift aria-pressed="${shift}"><i></i>Renuméroter les sauts suivants, pour ne pas laisser de trou</button>` : ""}
       <p class="wrong" role="alert">${message}</p><button type="button" class="keep" data-yes>Supprimer</button><button type="button" class="keep line" data-no>Annuler</button>`;
   };
@@ -113,7 +113,7 @@ export function openJump(id, host, { object, close } = {}) {
     ? { id: `saut-${Date.now().toString(36)}`, number: (latest?.number ?? 0) + 1, date: today(), object,
         ...Object.fromEntries(FIELDS.filter(f => f.keep && latest?.[f.key]).map(f => [f.key, latest[f.key]])) }
     : data.jumps.find(j => j.id === id);
-  const owner = `saut:${jump.id}`;
+  let owner = `saut:${jump.id}`;
   if (fresh) sweepDrafts();
   let changed = false, touched = false, sure = false, filled = false, keep = null;
   const { box, end } = overlay(host, "saut", "");
@@ -177,7 +177,7 @@ export function openJump(id, host, { object, close } = {}) {
     // Premier saut sur ce spot : on retient par défaut. Ensuite, seulement si Nils le demande.
     const hold = keep ?? !known, words = known ? "Mettre à jour ce spot avec ces infos" : "Retenir pour ce spot la prochaine fois";
     const memory = !news ? "" : fresh ? `<button type="button" class="tick" data-keep aria-pressed="${hold}"><i></i>${words}</button>` : known ? "" : `<button type="button" class="more" data-hold>Retenir ces infos pour ce spot</button>`;
-    body.innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut ${jump.number}</h1></button>${jump.date ? `<button type="button" data-field="${at("date")}">${day(jump.date, "long")}</button>` : ""}</div>
+    body.innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut n°\u00a0${jump.number}</h1></button>${jump.date ? `<button type="button" data-field="${at("date")}">${day(jump.date, "long")}</button>` : ""}</div>
       ${jump.place ? `<button type="button" class="spot" data-field="${at("place")}">${safe(jump.place)}</button>` : ""}
       ${zone("chiffres")}${zone("details")}
       ${jump.incident ? `<button type="button" class="story incident" data-field="${at("incident")}"><b>Incidents</b><span>${safe(jump.incident)}</span></button>` : ""}
@@ -205,6 +205,47 @@ export function openJump(id, host, { object, close } = {}) {
     else if (fresh && touched && !sure) { sure = true; draw("Saut non enregistré. Touche encore Retour pour l'abandonner."); if (!jump.object) leave(); }
     else leave();
   });
+  if (!fresh) swipe();
+  // Glisser vers la gauche montre le saut suivant, vers la droite le précédent. La page suit le doigt.
+  function swipe() {
+    let from = null, old = null, side = 0, back = null, moving = false;
+    const show = next => { jump = next; owner = `saut:${next.id}`; keep = null; filled = sure = false; draw(); box.querySelector(".body").scrollTop = 0; };
+    const place = dx => { old.style.transform = `translateX(${dx}px)`; box.style.transform = `translateX(${dx + side * innerWidth}px)`; };
+    const clear = () => { old?.remove(); old = back = null; box.style.transform = box.style.transition = ""; moving = false; };
+    box.addEventListener("pointerdown", event => { if (!moving && event.isPrimary && event.clientX > 16) from = { x: event.clientX, y: event.clientY, t: event.timeStamp }; });
+    box.addEventListener("pointermove", event => {
+      if (!from || moving) return;
+      const dx = event.clientX - from.x, dy = event.clientY - from.y;
+      if (!old) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { from = null; return; }
+        if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+        side = dx < 0 ? 1 : -1;
+        const all = load().jumps.sort((a, b) => a.number - b.number), next = all[all.findIndex(j => j.id === jump.id) + side];
+        if (!next) { from = null; return; }
+        box.setPointerCapture(event.pointerId);
+        old = box.cloneNode(true); old.inert = true; host.append(old); back = jump;
+        show(next);
+      }
+      place(side > 0 ? Math.min(0, dx) : Math.max(0, dx));
+    });
+    const lift = event => {
+      if (!from) return;
+      const dx = event.clientX - from.x, quick = Math.abs(dx) > 30 && event.timeStamp - from.t < 300;
+      from = null;
+      if (!old) return;
+      const go = event.type === "pointerup" && dx * -side > 0 && (quick || Math.abs(dx) > innerWidth * 0.3), was = back;
+      const end = () => { if (!moving) return; clear(); if (!go) show(was); };
+      moving = true;
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return end();
+      old.style.transition = box.style.transition = "transform .24s cubic-bezier(.2,.7,.3,1)";
+      place(go ? -side * innerWidth : 0);
+      setTimeout(end, 260);
+    };
+    box.addEventListener("pointerup", lift);
+    box.addEventListener("pointercancel", lift);
+    // Un glissement qui finit sur un bouton ne l'actionne pas.
+    box.addEventListener("click", event => { if (moving) { event.stopImmediatePropagation(); event.preventDefault(); } }, true);
+  }
   draw();
   if (fresh && jump.object) guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")], tools);
   else box.querySelector(".back").focus({ preventScroll: true });

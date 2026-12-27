@@ -52,7 +52,7 @@ export function searchScreen(root) {
     const shown = jumps.length > room ? jumps.slice(0, room - 1) : jumps;
     results.innerHTML = shown.map(({ j, why }) => {
       const details = (why ? [safe(why)] : [j.place && safe(j.place), j.date && day(j.date)]).filter(Boolean).join(", ");
-      return `<li><button type="button" data-jump="${safe(j.id)}"><b>Saut ${j.number}</b><span>${details || kinds.find(k => k.id === j.object).title}</span></button></li>`;
+      return `<li><button type="button" data-jump="${safe(j.id)}"><b>Saut n°\u00a0${j.number}</b><span>${details || kinds.find(k => k.id === j.object).title}</span></button></li>`;
     }).join("") + (shown.length < jumps.length ? `<li><span>Et ${jumps.length - shown.length} autres : précise ta recherche.</span></li>` : "");
   }
 

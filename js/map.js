@@ -281,7 +281,7 @@ export function spotsMap(root) {
     sheet.querySelector(".close").onclick = () => { show(null); request(); };
   }
   function jumpsAt(q) {
-    const { box, end } = overlay(page, "spotlist", `<div class="top"><button type="button" class="back">${arrow}Carte</button></div><h1>${safe(q.name)}</h1><div class="rows">${q.jumps.map(j => `<button type="button" data-id="${safe(j.id)}"><b>Saut ${j.number}</b><span>${j.date ? day(j.date) : ""}</span></button>`).join("")}</div>`);
+    const { box, end } = overlay(page, "spotlist", `<div class="top"><button type="button" class="back">${arrow}Carte</button></div><h1>${safe(q.name)}</h1><div class="rows">${q.jumps.map(j => `<button type="button" data-id="${safe(j.id)}"><b>Saut n°\u00a0${j.number}</b><span>${j.date ? day(j.date) : ""}</span></button>`).join("")}</div>`);
     box.addEventListener("click", event => {
       const b = event.target.closest("button");
       if (b?.dataset.id) openJump(b.dataset.id, page, { close: changed => { if (changed) { end(); again(true); } } });
