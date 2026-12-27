@@ -166,38 +166,55 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .top button{min-height:48px;font-weight:600}
 .drop{color:var(--soft)}
 .saut{padding:0}
-.hero{flex:0 1 27vh;min-height:96px;position:relative;overflow:hidden;padding:calc(env(safe-area-inset-top) + 8px) 24px 0;background:var(--sky);color:var(--ink)}
-.hero.bare{flex-basis:auto;min-height:0}
-.pick{display:grid;grid-template-columns:repeat(4,1fr) 1.4fr;gap:8px;margin:14px 0 6px}
-.pick button{height:56px;border:2px solid var(--ink);font-size:24px;font-weight:800;line-height:1;text-align:center}
-.pick button:last-child{font-size:18px}
+.hero{flex:1 100 120px;min-height:88px;position:relative;overflow:hidden;padding:calc(env(safe-area-inset-top) + 8px) 24px 0;background:var(--sky);color:var(--ink)}
+.hero.bare{flex:none;min-height:0}
 .hero .top{position:relative;z-index:1}
-.hero .drop{color:inherit;font-weight:400}
-.decor{position:absolute;left:0;top:calc(env(safe-area-inset-top) + 44px);width:100%;height:calc(100% - env(safe-area-inset-top) - 44px)}
-.body{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:clamp(8px,2vh,20px) 24px calc(env(safe-area-inset-bottom) + 14px)}
+.hero .decor{position:absolute;left:0;top:calc(env(safe-area-inset-top) + 40px);width:100%;height:calc(100% - env(safe-area-inset-top) - 40px)}
+.body{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;padding:clamp(10px,2.4vh,22px) 24px calc(env(safe-area-inset-bottom) + 14px)}
+.bare+.body{flex:1 1 auto}
+.bare+.body .wrong{margin-top:auto}
 .body button{min-width:0}
-.head,.where{flex:none;display:flex;align-items:baseline;justify-content:space-between;gap:16px}
-.saut h1{margin:0;font-size:clamp(30px,5vh,42px)}
-.where{color:inherit;margin-top:2px}
-.head>button+button,.kind{flex:none;min-height:36px;color:var(--soft)}
-.spot{min-height:36px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:19px;font-weight:600}
-.figures{flex:none;display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:12px;margin:clamp(8px,2.4vh,24px) 0 clamp(6px,2vh,20px)}
-.facts{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:clamp(2px,1.2vh,12px) 20px}
-.figures button,.facts button{display:flex;flex-direction:column;min-height:44px}
-.figures span,.facts span{order:-1;color:var(--soft);font-size:13px;line-height:1.3}
-.figures b{font-size:27px;line-height:1.15;letter-spacing:-.03em;white-space:nowrap}
-.figures small{margin:0 5px 0 2px;font-size:15px;font-weight:600;letter-spacing:0}
-.facts b{width:100%;overflow:hidden;font-size:17px;font-weight:600;line-height:1.3;white-space:nowrap;text-overflow:ellipsis}
-.saut .void,.saut .void b{color:var(--soft);font-weight:400}
-.figures .void b,.facts .void b{font-size:16px;letter-spacing:0}
-.figures .void,.facts .void{justify-content:center}
-.story{flex:1 1 0;min-height:0;margin-top:clamp(6px,2vh,20px);overflow:hidden;white-space:pre-wrap;line-height:1.4;display:flex;align-items:flex-start}
+.head{flex:none;display:flex;align-items:baseline;justify-content:space-between;gap:16px}
+.saut h1{margin:0;font-size:clamp(32px,5.4vh,46px)}
+.head>button+button{flex:none;min-height:36px;color:var(--soft)}
+.spot{flex:none;min-height:36px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.chiffres{flex:none;display:flex;gap:30px;margin-top:clamp(8px,2.2vh,20px)}
+.details{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:clamp(2px,1vh,10px) 20px;margin-top:clamp(6px,2vh,18px)}
+.chiffres button,.details button{display:flex;flex-direction:column;min-height:44px}
+.chiffres span,.details span{order:-1;color:var(--soft);font-size:13px;line-height:1.3}
+.chiffres b{font-size:30px;line-height:1.1;letter-spacing:-.03em;white-space:nowrap}
+.saut small{margin:0 5px 0 2px;font-size:16px;font-weight:600;letter-spacing:0}
+.details b{width:100%;overflow:hidden;font-size:17px;font-weight:600;line-height:1.3;white-space:nowrap;text-overflow:ellipsis}
+.story{flex:none;margin-top:clamp(6px,2vh,18px)}
+.story span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;white-space:pre-wrap;line-height:1.4}
+.more{flex:none;min-height:44px;margin:8px 0 -6px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
 .saut button:active{color:var(--signal)}
 .saut .keep:active{color:var(--dark)}
-.totals{flex:none;display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid var(--hills);color:var(--soft);font-size:14px}
+.totals{flex:none;display:flex;justify-content:space-between;margin-top:14px!important;color:var(--soft);font-size:14px}
 .totals b{font-weight:600}
 .totals .on{color:var(--ink)}
 .totals .on b{font-weight:800}
+/* Nouveau saut : on choisit le décor */
+.choice{flex:1 1 0;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr 56px;gap:10px;margin-top:18px}
+.choice button{position:relative;overflow:hidden;display:block;border:2px solid var(--ink)}
+.choice b{position:absolute;z-index:1;left:12px;top:9px;font-size:20px;letter-spacing:-.02em}
+.choice .decor{position:absolute;left:0;top:34px;width:100%;height:calc(100% - 34px)}
+.choice button:last-child{grid-column:span 2}
+.choice button:last-child b{position:static;display:block;text-align:center}
+/* Saisie pas à pas */
+.steps{display:flex;gap:4px;margin-top:8px}
+.steps i{flex:1;height:4px;background:var(--hills)}
+.steps .on{background:var(--signal)}
+/* Tout modifier */
+.modif h1{margin:0}
+.modif .top [data-ok]{min-width:64px;background:var(--ink);color:var(--sky);text-align:center}
+.rows{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;margin-top:12px;scrollbar-width:none}
+.rows button{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;min-height:min(48px,5.6vh);min-height:max(44px,min(48px,5.6vh));border-bottom:1px solid var(--hills)}
+.rows span{flex:none;color:var(--soft)}
+.rows b{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+.rows small{margin-left:3px;font-size:inherit;font-weight:inherit}
+.rows .drop{justify-content:center;border:0;margin-top:6px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+@media (max-height:640px){.story span{-webkit-line-clamp:2}.hero{min-height:56px}.saut .keep{min-height:46px;margin-top:8px;padding:8px}}
 .wrong{flex:none;min-height:0;font-weight:700}
 .wrong:not(:empty){padding-top:10px}
 .keep{flex:none;display:block;width:100%;min-height:52px;margin-top:12px;padding:12px;border:2px solid var(--ink);background:var(--ink);color:var(--sky);font-size:18px;font-weight:700;text-align:center;touch-action:manipulation}
@@ -205,8 +222,8 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .keep.line{background:none;color:inherit}
 .keep input{position:absolute;opacity:0;width:1px;height:1px}
 .copie{gap:4px}
-.edit .top [type=submit]{min-width:64px;background:var(--ink);color:var(--sky);text-align:center}
-.edit h1{margin:10px 0 14px}
+.edit .top [type=submit]{min-width:64px;padding:0 16px;background:var(--ink);color:var(--sky);text-align:center}
+.edit h1{margin:14px 0}
 .edit input,.edit textarea{width:100%;min-width:0;height:56px;padding:0;border:0;border-bottom:3px solid var(--ink);border-radius:0;outline:0;background:none;color:inherit;font:inherit;font-size:22px;color-scheme:inherit;user-select:text;-webkit-user-select:text;touch-action:manipulation;-webkit-appearance:none;appearance:none}
 .edit input::placeholder{color:var(--soft);opacity:.75}
 .edit textarea{height:30vh;padding:10px;border:2px solid var(--ink);font-size:18px;line-height:1.4;resize:none;touch-action:pan-y}
@@ -222,5 +239,6 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .quick{margin-top:14px;gap:0}
 .quick button{min-height:46px;border-bottom:1px solid var(--ink);font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .quick button:active,.kinds button:active{background:var(--signal);color:var(--dark)}
-/* Petit écran : une longue description s'efface au lieu d'être coupée net */
-@media (max-height:640px){.fresh .hero{flex-basis:60px;min-height:60px}.fresh .decor{display:none}.fresh .bare{flex-basis:auto}.story{-webkit-mask:linear-gradient(#000 60%,transparent);mask:linear-gradient(#000 60%,transparent)}}
+/* Trop peu de place pour le décor : mieux vaut rien qu'un bonhomme coupé */
+.hero:not(.bare){container-type:size}
+@container (max-height:138px){.hero .decor{display:none}}

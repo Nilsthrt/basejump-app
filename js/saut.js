@@ -27,14 +27,14 @@ const known = spots.flatMap(s => {
   return exits.map(e => ({ name: exits.length > 1 || e.name !== s.name ? `${s.name}, ${e.name}` : s.name, object, height: e.wall }));
 });
 
-// Les données du carnet papier. `zone` : tête, grands chiffres, détails ou notes.
+// Les données du carnet papier. `zone` : place sur la page. L'ordre est celui de la saisie pas à pas.
 const FIELDS = [
-  { key: "number", name: "Saut n°", zone: "tete", type: "number" },
-  { key: "date", name: "Date", zone: "tete", type: "date" },
-  { key: "object", name: "Catégorie", zone: "tete", type: "kind" },
-  { key: "place", name: "Localisation", zone: "tete", type: "place", hint: "Spot ou autre lieu" },
+  { key: "number", name: "Saut n°", type: "number" },
+  { key: "place", name: "Lieu", type: "place", hint: "Spot ou autre lieu" },
+  { key: "date", name: "Date", type: "date" },
+  { key: "object", name: "Catégorie", type: "kind" },
   { key: "height", name: "Hauteur", zone: "chiffres", type: "metres", show: j => j.height && `${fr(j.height)}<small>m</small>` },
-  { key: "time", name: "Chute", zone: "chiffres", type: "duration", show: j => j.time != null && duration(j.time).replace(/ (min|s)/g, "<small>$1</small>") },
+  { key: "time", name: "Chute", title: "Temps de chute", zone: "chiffres", type: "duration", show: j => j.time != null && duration(j.time).replace(/ (min|s)/g, "<small>$1</small>") },
   { key: "wind", name: "Vent", zone: "chiffres", type: "wind", show: j => j.wind && `${wind(j.wind).replace(" km/h", "")}<small>km/h</small>` },
   { key: "opening", name: "Ouverture", zone: "details", type: "text", quick: ["Axée", "Décalée à gauche", "Décalée à droite", "180°"], hint: "Axée" },
   { key: "landing", name: "Posé", zone: "details", type: "text", hint: "Lieu du posé" },
@@ -42,7 +42,7 @@ const FIELDS = [
   { key: "extras", name: "Accessoires", zone: "details", type: "text", hint: "Snatch 36", keep: true },
   { key: "suit", name: "Vêtement", zone: "details", type: "text", hint: "Tenue portée", keep: true },
   { key: "friends", name: "Amis", zone: "details", type: "text", many: true, hint: "Prénoms, avec des virgules" },
-  { key: "notes", name: "Description", zone: "notes", type: "long" },
+  { key: "notes", name: "Description", type: "long" },
 ];
 
 // Totaux par type jusqu'à ce saut compris, comme dans le carnet.
@@ -62,7 +62,7 @@ function overlay(host, name, html) {
 }
 
 // Un champ en plein écran, saisie tout en haut : le clavier ne la recouvre jamais.
-function edit(field, jump, jumps, host, done) {
+function edit(field, jump, jumps, host, done, guide) {
   const value = jump[field.key];
   const control = {
     number: () => `<input name="a" type="text" inputmode="numeric" value="${value}">`,
@@ -73,13 +73,14 @@ function edit(field, jump, jumps, host, done) {
     wind: () => `<div class="pair"><label class="unit"><span>de</span><input name="a" type="text" inputmode="decimal" value="${value?.[0] ?? ""}"></label><label class="unit"><span>à</span><input name="b" type="text" inputmode="decimal" value="${value?.[1] ?? ""}"><span>km/h</span></label></div>`,
     long: () => `<textarea name="a" maxlength="2000">${safe(value ?? "")}</textarea>`,
   }[field.type] ?? (() => `<input name="a" type="text" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="${field.hint ?? ""}" value="${safe(value ?? "")}">`);
-  const { box, end } = overlay(host, "edit", `<form><div class="top"><button type="button" data-cancel>Annuler</button>${field.type === "kind" ? "" : '<button type="submit">OK</button>'}</div>
-    <h1>${field.name}</h1>${control()}<p class="wrong" role="alert"></p><div class="quick"></div></form>`);
+  const { box, end } = overlay(host, "edit", `<form><div class="top"><button type="button" ${guide ? "data-stop>Terminer" : "data-cancel>Annuler"}</button>${field.type === "kind" ? "" : `<button type="submit">${guide && guide.at < guide.of ? "Suivant" : "OK"}</button>`}</div>${guide ? `<div class="steps" role="img" aria-label="Étape ${guide.at} sur ${guide.of}">${Array.from({ length: guide.of }, (_, i) => `<i${i < guide.at ? ' class="on"' : ""}></i>`).join("")}</div>` : ""}
+    <h1>${field.title ?? field.name}</h1>${control()}<p class="wrong" role="alert"></p><div class="quick"></div></form>`);
   const form = box.querySelector("form"), quick = box.querySelector(".quick"), wrong = box.querySelector(".wrong");
   const input = form.elements.a;
   input?.setAttribute("aria-label", field.name);
   if (form.elements.b) form.elements.b.setAttribute("aria-label", field.type === "wind" ? "Vent maximum" : "Secondes");
-  const finish = change => { end(); done(change); };
+  let stop = false;
+  const finish = change => { end(); done(change, stop); };
 
   // Propositions : choix rapides, puis ce qui a déjà été écrit dans ce carnet.
   let offers = [];
@@ -101,6 +102,7 @@ function edit(field, jump, jumps, host, done) {
     const b = event.target.closest("button");
     if (!b) return;
     if ("cancel" in b.dataset) end();
+    else if ("stop" in b.dataset) { stop = true; form.requestSubmit(); }
     else if (b.dataset.kind) finish({ object: b.dataset.kind });
     else if (b.dataset.offer) {
       const offer = offers[b.dataset.offer];
@@ -116,30 +118,34 @@ function edit(field, jump, jumps, host, done) {
   form.addEventListener("submit", event => {
     event.preventDefault();
     const a = input.value.trim(), b = form.elements.b?.value.trim() ?? "";
-    const stop = text => { wrong.textContent = text; };
+    const refuse = text => { stop = false; wrong.textContent = text; };
     if (field.type === "number") {
-      if (!/^[1-9]\d{0,5}$/.test(a)) return stop("Entre un numéro, à partir de 1.");
-      if (jumps.some(j => j.id !== jump.id && j.number === Number(a))) return stop(`Le saut ${a} existe déjà.`);
+      if (!/^[1-9]\d{0,5}$/.test(a)) return refuse("Entre un numéro, à partir de 1.");
+      if (jumps.some(j => j.id !== jump.id && j.number === Number(a))) return refuse(`Le saut ${a} existe déjà.`);
       return finish({ number: Number(a) });
     }
     if (field.type === "metres") {
-      if (a && !num(a)) return stop("Entre une hauteur en mètres.");
+      if (a && !num(a)) return refuse("Entre une hauteur en mètres.");
       return finish({ height: a ? num(a) : undefined });
     }
     if (field.type === "duration") {
-      if ((a && num(a) === null) || (b && num(b) === null)) return stop("Entre des chiffres seulement.");
+      if ((a && num(a) === null) || (b && num(b) === null)) return refuse("Entre des chiffres seulement.");
       return finish({ time: a || b ? (num(a) ?? 0) * 60 + (num(b) ?? 0) : undefined });
     }
     if (field.type === "wind") {
-      if ((a && num(a) === null) || (b && num(b) === null)) return stop("Entre des chiffres seulement.");
+      if ((a && num(a) === null) || (b && num(b) === null)) return refuse("Entre des chiffres seulement.");
       const list = [a, b].filter(Boolean).map(num).sort((x, y) => x - y);
       return finish({ wind: list.length ? [list[0], list.at(-1)] : undefined });
     }
+    const spot = field.type === "place" && a !== value && known.find(k => plain(k.name) === plain(a));
+    if (spot) return finish({ place: spot.name, object: spot.object, height: spot.height ?? undefined });
     const text = field.many ? a.split(",").map(t => t.trim()).filter(Boolean).join(", ") : a;
     finish({ [field.key]: text || undefined });
   });
-  if (field.type !== "date") (input ?? box.querySelector("button")).focus({ preventScroll: true });
+  if (field.type !== "date" && field.type !== "kind") input.focus({ preventScroll: true });
 }
+
+const decor = scene => `<svg class="decor" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>`;
 
 // `id` absent : nouveau saut, gardé seulement après « Enregistrer ».
 export function openJump(id, host, { object, close } = {}) {
@@ -160,64 +166,105 @@ export function openJump(id, host, { object, close } = {}) {
     data.jumps = now.jumps;
     return changed = true;
   }
-  box.classList.toggle("fresh", fresh);
   box.innerHTML = '<div class="hero"></div><div class="body"></div>';
   let scenery;
+  const at = key => FIELDS.findIndex(f => f.key === key);
+  const missing = () => FIELDS.filter(f => f.type !== "kind" && jump[f.key] == null);
+  const refused = "Le téléphone n'a pas pu enregistrer.";
+
+  function apply(change) {
+    const next = { ...jump, ...change };
+    for (const k in next) if (next[k] === undefined) delete next[k];
+    if (!fresh && !store(next)) return false;
+    jump = next; sure = false;
+    return touched = true;
+  }
+  // Saisie pas à pas : un champ par écran, « Suivant » passe ce qu'on ne sait pas.
+  function guide(fields) {
+    const step = n => edit(fields[n], jump, data.jumps, host, (change, stop) => {
+      const ok = apply(change);
+      let next = n + 1;
+      // La hauteur vient d'être remplie par le spot : inutile de la redemander.
+      while (fields[n].key === "place" && fields[next] && jump[fields[next].key] != null) next++;
+      ok && !stop && next < fields.length ? step(next) : draw(ok ? "" : refused);
+    }, { at: n + 1, of: fields.length });
+    if (fields.length) step(0);
+  }
+  // Tout le saut en liste, pour corriger ou supprimer.
+  function modify() {
+    const { box: sheet, end: shut } = overlay(host, "modif", "");
+    const rows = (message = "") => {
+      const top = sheet.querySelector(".rows")?.scrollTop ?? 0;
+      sheet.innerHTML = `<div class="top"><h1>Modifier</h1><button type="button" data-ok>OK</button></div><div class="rows">${FIELDS.map((f, i) => {
+        const value = f.key === "object" ? kinds.find(k => k.id === jump.object)?.title : f.key === "date" ? jump.date && day(jump.date) : f.show ? f.show(jump) : jump[f.key] && safe(jump[f.key]);
+        return `<button type="button" data-field="${i}"><span>${f.name}</span><b>${value || "+"}</b></button>`;
+      }).join("")}${fresh ? "" : `<button type="button" class="drop" data-delete>${sure ? `Effacer le saut ${jump.number} pour de bon` : "Supprimer ce saut"}</button>`}</div><p class="wrong" role="alert">${message}</p>`;
+      sheet.querySelector(".rows").scrollTop = top;
+    };
+    sheet.addEventListener("click", event => {
+      const b = event.target.closest("button");
+      if (!b) return;
+      if (b.dataset.field) edit(FIELDS[b.dataset.field], jump, data.jumps, host, change => rows(apply(change) ? "" : refused));
+      else if ("delete" in b.dataset) {
+        if (!sure) { sure = true; rows(); }
+        else if (store(null)) { shut(); leave(); } else rows(refused);
+      } else { sure = false; shut(); draw(); }
+    });
+    rows();
+    sheet.querySelector("[data-ok]").focus({ preventScroll: true });
+  }
   // Le décor de la catégorie, le même que sur sa page. Redessiné seulement si elle change.
   function hero() {
     const scene = scenes[jump.object], top = box.querySelector(".hero");
-    if (scenery !== jump.object || !top.children.length) {
-      scenery = jump.object;
-      top.style.cssText = scene ? `--sky:${scene.bg};--ink:${scene.ink}` : "";
-      top.innerHTML = `<div class="top"></div>${jump.object ? "" : `<div class="pick" role="group" aria-label="Catégorie">${kinds.map(k => `<button type="button" data-pick="${k.id}" aria-label="${k.title}">${k.letter}</button>`).join("")}</div>`}${scene ? `<svg class="decor" viewBox="0 232 390 190" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
-      top.classList.toggle("bare", !scene);
-      if (scene) addJumper(top.querySelector("svg"), scene.jumper, null);
-      theme.content = scene?.bg ?? plainTheme;
-    }
-    top.querySelector(".top").innerHTML = `<button type="button" class="back">${arrow}Retour</button>${fresh ? "" : `<button type="button" class="drop" data-delete>${sure ? "Oui, supprimer" : "Supprimer"}</button>`}`;
+    if (scenery === jump.object && top.children.length) return;
+    scenery = jump.object;
+    top.style.cssText = scene ? `--sky:${scene.bg};--ink:${scene.ink}` : "";
+    top.classList.toggle("bare", !scene);
+    top.innerHTML = `<div class="top"><button type="button" class="back">${arrow}Retour</button>${jump.object ? '<button type="button" data-modify>Modifier</button>' : ""}</div>${scene ? decor(scene) : ""}`;
+    if (scene) addJumper(top.querySelector(".decor"), scene.jumper, null);
+    theme.content = scene?.bg ?? plainTheme;
   }
   function draw(message = "") {
     hero();
-    const at = key => FIELDS.findIndex(f => f.key === key);
-    const zone = name => FIELDS.map((f, i) => {
-      if (f.zone !== name) return "";
-      const value = f.show ? f.show(jump) : jump[f.key] && safe(jump[f.key]);
-      return `<button type="button" data-field="${i}"${value ? `><b>${value}</b><span>${f.name}</span>` : ` class="void"><b>+ ${f.name}</b>`}</button>`;
-    }).join("");
-    const kind = kinds.find(k => k.id === jump.object);
-    box.querySelector(".body").innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut ${jump.number}</h1></button><button type="button" data-field="${at("date")}">${jump.date ? day(jump.date) : "Date"}</button></div>
-      <div class="where"><button type="button" class="spot${jump.place ? "" : " void"}" data-field="${at("place")}">${jump.place ? safe(jump.place) : "Ajouter le lieu"}</button><button type="button" class="kind" data-field="${at("object")}">${kind?.title ?? ""}</button></div>
-      <div class="figures">${zone("chiffres")}</div><div class="facts">${zone("details")}</div>
-      <button type="button" class="story${jump.notes ? "" : " void"}" data-field="${at("notes")}">${jump.notes ? safe(jump.notes) : "Ajouter une description"}</button>
+    const body = box.querySelector(".body");
+    if (!jump.object) {
+      body.innerHTML = `<h1>D'où as-tu sauté ?</h1><div class="choice">${kinds.map(k => {
+        const scene = scenes[k.id];
+        return `<button type="button" data-pick="${k.id}"${scene ? ` style="background:${scene.bg};color:${scene.ink}"` : ""}><b>${k.title}</b>${scene ? decor(scene) : ""}</button>`;
+      }).join("")}</div>`;
+      return;
+    }
+    // Seulement ce qui est rempli : le reste attend derrière « Compléter ».
+    const zone = name => {
+      const html = FIELDS.map((f, i) => {
+        const value = f.zone === name && jump[f.key] != null && (f.show ? f.show(jump) : safe(jump[f.key]));
+        return value ? `<button type="button" data-field="${i}"><b>${value}</b><span>${f.name}</span></button>` : "";
+      }).join("");
+      return html && `<div class="${name}">${html}</div>`;
+    };
+    const left = missing().length;
+    body.innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut ${jump.number}</h1></button>${jump.date ? `<button type="button" data-field="${at("date")}">${day(jump.date, "long")}</button>` : ""}</div>
+      ${jump.place ? `<button type="button" class="spot" data-field="${at("place")}">${safe(jump.place)}</button>` : ""}
+      ${zone("chiffres")}${zone("details")}
+      ${jump.notes ? `<button type="button" class="story" data-field="${at("notes")}"><span>${safe(jump.notes)}</span></button>` : ""}
+      ${left ? `<button type="button" class="${fresh ? "more" : "keep line"}" data-fill>${left > 9 ? "Compléter ce saut" : `Compléter, ${left} info${left > 1 ? "s" : ""} en plus`}</button>` : ""}
       <p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer le saut</button>' : totals(jump, data.jumps)}`;
   }
   const leave = () => { theme.content = plainTheme; end(); close?.(changed); };
   box.addEventListener("click", event => {
     const b = event.target.closest("button");
     if (!b) return;
-    if (b.dataset.pick) { jump = { ...jump, object: b.dataset.pick }; touched = true; draw(); }
-    else if (b.dataset.field) {
-      sure = false;
-      const key = b.dataset.field;
-      edit(FIELDS[key], jump, data.jumps, host, change => {
-        const next = { ...jump, ...change };
-        for (const k in next) if (next[k] === undefined) delete next[k];
-        const ok = fresh || store(next);
-        if (ok) { jump = next; touched = true; }
-        draw(ok ? "" : "Le téléphone n'a pas pu enregistrer.");
-        box.querySelector(`[data-field="${key}"]`)?.focus({ preventScroll: true });
-      });
-    } else if ("save" in b.dataset) {
-      if (!jump.object) return draw("Choisis d'abord la catégorie.");
-      store(jump) ? leave() : draw("Le téléphone n'a pas pu enregistrer.");
-    } else if ("delete" in b.dataset) {
-      if (!sure) { sure = true; draw(`Le saut ${jump.number} sera effacé pour de bon.`); }
-      else store(null) ? leave() : draw("Le téléphone n'a pas pu enregistrer.");
-    } else if (fresh && touched && !sure) { sure = true; draw("Saut non enregistré. Touche encore Retour pour l'abandonner."); }
+    if (b.dataset.pick) { apply({ object: b.dataset.pick }); draw(); guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")]); }
+    else if (b.dataset.field) edit(FIELDS[b.dataset.field], jump, data.jumps, host, change => draw(apply(change) ? "" : refused));
+    else if ("fill" in b.dataset) guide([...missing()].sort((a, c) => (c.key === "place") - (a.key === "place")));
+    else if ("modify" in b.dataset) modify();
+    else if ("save" in b.dataset) store(jump) ? leave() : draw(refused);
+    else if (fresh && touched && !sure) { sure = true; draw("Saut non enregistré. Touche encore Retour pour l'abandonner."); if (!jump.object) leave(); }
     else leave();
   });
   draw();
-  box.querySelector(".back").focus({ preventScroll: true });
+  if (fresh && jump.object) guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")]);
+  else box.querySelector(".back").focus({ preventScroll: true });
 }
 
 // Copie de sauvegarde : un fichier que l'on range où l'on veut, et que l'on peut relire.
