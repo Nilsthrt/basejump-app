@@ -7,8 +7,8 @@ export const sections = [
 
 // Les quatre lettres du titre : un saut appartient toujours à l'une d'elles.
 export const objects = [
-  { id: "building", letter: "B", title: "Immeubles", empty: "Aucun saut depuis un immeuble pour l'instant." },
-  { id: "antenna", letter: "A", title: "Antennes", empty: "Aucun saut depuis une antenne pour l'instant." },
-  { id: "span", letter: "S", title: "Ponts", empty: "Aucun saut depuis un pont pour l'instant." },
-  { id: "earth", letter: "E", title: "Falaises", empty: "Aucun saut depuis une falaise pour l'instant." },
+  { id: "building", letter: "B", title: "Building", empty: "Aucun saut pour l'instant." },
+  { id: "antenna", letter: "A", title: "Antenna", empty: "Aucun saut pour l'instant." },
+  { id: "span", letter: "S", title: "Span", empty: "Aucun saut pour l'instant." },
+  { id: "earth", letter: "E", title: "Earth", empty: "Aucun saut pour l'instant." },
 ];
