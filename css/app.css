@@ -29,8 +29,10 @@ ol{margin:0;padding:0;list-style:none}
 .list li{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ink)}
 .list b{font-size:20px;letter-spacing:-.01em}
 .list span{color:var(--soft)}
-.scene .list{flex:0 1 auto;grid-auto-rows:clamp(34px,5.2vh,46px)}
-.scene .list+.art{margin-top:0}
+/* Sur une lettre, les sauts sont posés par-dessus le décor */
+.scene .list{justify-content:start;position:relative;z-index:1;flex:none;height:0;grid-auto-rows:clamp(37px,5.6vh,48px);row-gap:clamp(6px,1.4vh,12px)}
+.scene .list li{min-width:104px;padding:0 16px;border:0;background:#fff4de;color:var(--dark)}
+.scene .list+.art{margin-top:12px}
 .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:48px;margin-left:-4px;font-weight:600}
 .empty{margin:0;padding-top:18px;border-top:2px solid var(--ink);color:var(--soft)}
 .art{flex:1;min-height:0;width:calc(100% + 48px);margin:24px -24px 0}
