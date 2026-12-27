@@ -1,8 +1,8 @@
 // Augmenter le numéro à chaque mise en ligne, et lister tout nouveau fichier.
 const PREFIX = "basejump-";
-const CACHE = PREFIX + "v4";
+const CACHE = PREFIX + "v5";
 const FILES = ["./", "./index.html", "./manifest.json", "./css/app.css", "./js/app.js", "./js/sections.js",
-  "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png"];
+  "./icons/base-180.png", "./icons/base-192.png", "./icons/base-512.png"];
 
 self.addEventListener("install", event => event.waitUntil(
   caches.open(CACHE).then(cache => cache.addAll(FILES.map(url => new Request(url, { cache: "reload" }))))));
