@@ -263,8 +263,8 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .none-yet{flex:1;min-height:0;display:flex;flex-direction:column}
 .none-yet .gear-art{flex:1 1 0;min-height:0;width:100%;padding:0 10%}
 .none-yet p{margin:12px 0 4px;color:var(--soft)}
-.stage{flex:1 1 0;min-height:60px;margin:0 -24px;display:grid;place-items:center;background:radial-gradient(circle at 50% 46%,var(--hills) 0 min(31vw,34%),transparent calc(min(31vw,34%) + 1px))}
-.stage .gear-art{width:min(74%,300px);height:100%;max-height:300px}
+.stage{flex:1 1 0;min-height:60px;margin:0 -24px;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;background:radial-gradient(circle at 50% 50%,var(--hills) 0 min(35vw,19vh),transparent calc(min(35vw,19vh) + 1px))}
+.stage .gear-art{min-height:0;width:min(86%,380px);height:100%;max-height:380px}
 .item h1{margin:10px 0 0;font-size:clamp(34px,5.6vh,48px)}
 .item>button{flex:none}
 .item .choice+*{display:none}
@@ -287,3 +287,26 @@ rect.cells{fill:var(--signal);stroke:var(--ink);stroke-width:2}
 .lens{fill:var(--hills)}
 .ring{fill:none;stroke:var(--signal);stroke-width:12;stroke-linejoin:round}
 @media (min-height:700px){.saut .details b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal}}
+.seams{fill:none;stroke:var(--ink);stroke-width:2;opacity:.55}
+.web{fill:none!important;stroke:var(--ink);stroke-width:2}
+.quilt{fill:none!important;stroke:#6f6670!important;stroke-width:2!important}
+.claws{fill:#241a24}
+.gear-art .cells rect{stroke:var(--ink);stroke-width:2}
+.gear-art[viewBox^="-560"] :is(path,rect){stroke-width:4.5}
+.gear-art[viewBox^="-560"] .lines,.gear-art[viewBox^="-560"] .seams{stroke-width:3}
+.gear-art[viewBox^="285"] .cells :is(path,rect){stroke-width:3}
+.mini[viewBox^="-560"] :is(path,rect){stroke-width:11}
+.mini[viewBox^="-560"] .seams{display:none}
+.mini[viewBox^="-560"] .lines{stroke-width:8}
+.solid path,.solid circle{stroke:none}
+.sides{flex:none;display:flex;justify-content:center;gap:4px}
+.sides button{min-height:44px;padding:0 13px;color:var(--soft)}
+.sides [aria-pressed=true]{color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:7px;text-decoration-color:var(--signal)}
+.tag{min-height:36px;color:var(--soft);font-size:15px}
+.names{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.names button{min-width:0;display:flex;flex-direction:column;min-height:48px}
+.names span{color:var(--soft);font-size:13px;line-height:1.3}
+.names b{width:100%;overflow:hidden;font-size:clamp(24px,3.9vh,32px);font-weight:800;line-height:1.15;letter-spacing:-.03em;white-space:nowrap;text-overflow:ellipsis}
+.names .void b{color:var(--soft);font-weight:400}
+/* Les coutures restent sombres sur le tissu clair, même la nuit */
+:is(.gear-art,.mini)[viewBox^="-560"] .cells path,:is(.gear-art,.mini)[viewBox^="-560"] .seams,[viewBox^="285"] .seams{stroke:#3a1230}

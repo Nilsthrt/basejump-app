@@ -1,6 +1,7 @@
 // Le matériel : équipements numérotés (« #2 »), extracteurs, tenues, accessoires.
 // Un saut garde le nom écrit, comme sur le carnet papier ; le lien se fait par ce nom.
 import { load, save } from "./store.js";
+import { views, miniArt } from "./dessins.js";
 import { COLORS, safe, plain, day, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
 
 const NAME = { key: "name", name: "Nom", type: "text" };
@@ -10,10 +11,11 @@ const OWN = [{ key: "bought", name: "Depuis le", title: "Tu l'as depuis le", typ
 const TYPES = {
   rig: { title: "Équipement", plural: "Équipements", slot: "gear", fields: [
     { key: "number", name: "Numéro", type: "number", one: "L'équipement #", show: i => `#${i.number}` },
-    { key: "canopy", name: "Voile", type: "text", hint: "Modèle de la voile" },
-    { key: "size", name: "Taille", title: "Taille de la voile", type: "size", unit: "pi²" },
-    { key: "colors", name: "Couleurs", title: "Couleurs de la voile", type: "colors", show: i => i.colors.map(c => COLORS[c][0]).join(", ") },
-    { key: "container", name: "Sac", type: "text", hint: "Modèle du sac" }, ...OWN] },
+    { key: "canopy", name: "Voile", title: "Nom de la voile", type: "text", hint: "Marque et modèle" },
+    { key: "size", name: "Taille voile", title: "Taille de la voile", type: "size", unit: "pi²" },
+    { key: "container", name: "Harnais", title: "Nom du harnais", type: "text", hint: "Marque et modèle" },
+    { key: "fit", name: "Taille harnais", title: "Taille du harnais", type: "text", hint: "Taille du harnais" },
+    { key: "colors", name: "Couleurs", title: "Tes couleurs", type: "colors", show: i => i.colors.map(c => COLORS[c][0]).join(", ") }, ...OWN] },
   pilot: { title: "Extracteur", plural: "Extracteurs", slot: "extras", fields: [
     { ...NAME, hint: "Snatch" }, { key: "size", name: "Taille", type: "size", unit: "pouces" }, ...OWN] },
   suit: { title: "Tenue", plural: "Tenues", slot: "suit", fields: [{ ...NAME, hint: "Aura 5" }, ...OWN] },
@@ -29,7 +31,7 @@ const used = item => load().jumps.filter(j => said(j, item.type).includes(plain(
 export const offers = (...types) => items().filter(i => types.includes(i.type) && label(i)).map(i => ({ name: label(i), about: i.type === "rig" ? i.canopy : "" }));
 export const about = gear => items().find(i => i.type === "rig" && label(i) === gear)?.canopy ?? "";
 
-const TEXTS = ["name", "canopy", "container", "notes"];
+const TEXTS = ["name", "canopy", "container", "fit", "notes"];
 export function readItems(list) {
   const ids = new Set(), labels = new Set(), out = [];
   for (const [n, i] of list.entries()) {
@@ -39,6 +41,7 @@ export function readItems(list) {
     for (const k of TEXTS) if (typeof i[k] === "string") item[k] = i[k];
     if (Number.isFinite(i.size) && i.size > 0) item.size = i.size;
     if (Array.isArray(i.colors)) { const c = i.colors.filter(c => Object.hasOwn(COLORS, c)).slice(0, 2); if (c.length) item.colors = c; }
+    if (i.type === "rig" && i.art === "allt") item.art = i.art;
     if (/^\d{4}-\d\d-\d\d$/.test(i.bought) && !Number.isNaN(Date.parse(i.bought))) item.bought = i.bought;
     const key = `${item.type} ${plain(label(item))}`;
     if (!label(item) || labels.has(key)) throw new Error();
@@ -67,7 +70,8 @@ const camera = `<path class="solid" d="M66 42h24v10H66z"/><rect class="cells" x=
 const link = `<path class="ring" d="M78 40Q100 18 124 34 140 46 136 66L124 122Q118 144 96 140 72 134 74 112z"/><path class="lines" d="M78 60 70 104"/>`;
 // Un accessoire est dessiné d'après son nom : casque, caméra, ou un simple mousqueton.
 const gadget = name => /casque|helmet/.test(plain(name)) ? helmet : /gopro|cam|insta|sony/.test(plain(name)) ? camera : link;
-const drawing = (item, name = "gear-art") => `<svg class="${name}" viewBox="0 0 200 170" aria-hidden="true">${{ rig: () => canopy(item.colors), pilot: () => pilot, suit: () => suit, other: () => gadget(item.name) }[item.type]()}</svg>`;
+const picture = ({ box, art }, name) => `<svg class="${name}" viewBox="${box}" aria-hidden="true">${art}</svg>`;
+const drawing = (item, name = "gear-art") => miniArt(item) ? picture(miniArt(item), name) : `<svg class="${name}" viewBox="0 0 200 170" aria-hidden="true">${{ rig: () => canopy(item.colors), pilot: () => pilot, suit: () => suit, other: () => gadget(item.name) }[item.type]()}</svg>`;
 
 const times = n => n ? `${n} saut${n > 1 ? "s" : ""}` : "Aucun saut";
 
@@ -81,7 +85,7 @@ export function gearScreen(root) {
     root.innerHTML = all.length
       ? `<div class="gears">${Object.entries(TYPES).map(([type, t]) => {
           const some = all.filter(i => i.type === type).sort((a, b) => type === "rig" ? a.number - b.number : label(a).localeCompare(label(b), "fr"));
-          return some.length ? `<h2>${some.length > 1 ? t.plural : t.title}</h2>${some.map(i => `<button type="button" data-item="${i.id}">${drawing(i, "mini")}<b>${safe(label(i))}${i.canopy ? `<small>${safe(i.canopy)}</small>` : ""}</b><span>${times(used(i).length)}</span></button>`).join("")}` : "";
+          return some.length ? `<h2>${some.length > 1 ? t.plural : t.title}</h2>${some.map(i => `<button type="button" data-item="${i.id}">${drawing(i, "mini")}<b>${safe(type === "rig" && i.canopy ? i.canopy : label(i))}${type === "rig" ? `<small>${safe([i.canopy && label(i), i.container].filter(Boolean).join(", "))}</small>` : ""}</b><span>${times(used(i).length)}</span></button>`).join("")}` : "";
         }).join("")}</div>`
       : `<div class="none-yet">${drawing({ type: "rig", colors: ["orange", "jaune"] })}<p>Ajoute ton premier équipement. L'app comptera les sauts faits avec.</p><button type="button" class="keep" data-first>Ajouter un équipement</button></div>`;
     if (all.length) root.querySelector(".gears").scrollTop = top;
@@ -97,12 +101,13 @@ export function gearScreen(root) {
 // `id` absent : nouveau matériel, gardé seulement après « Enregistrer ».
 function openItem(id, host, close, type) {
   const fresh = !id;
-  let item = fresh ? null : items().find(i => i.id === id), touched = false, sure = false, changed = false;
+  let item = fresh ? null : items().find(i => i.id === id), touched = false, sure = false, changed = false, view = 0;
   const { box, end } = overlay(host, "item", "");
   const same = () => items().filter(i => i.type === item.type);
   const taken = next => items().some(i => i.id !== next.id && i.type === next.type && plain(label(i)) === plain(label(next)));
   // Un nom vide ou déjà pris est refusé pendant la saisie.
-  const fields = () => TYPES[item.type].fields.map(f => f.key !== "name" ? f : { ...f, check: text => !text ? "Donne-lui un nom." : taken({ ...item, name: text }) ? `${label({ ...item, name: text })} existe déjà.` : "" });
+  // Un dessin fait pour lui a déjà ses couleurs.
+  const fields = () => TYPES[item.type].fields.filter(f => !(item.art && f.key === "colors")).map(f => f.key !== "name" ? f : { ...f, check: text => !text ? "Donne-lui un nom." : taken({ ...item, name: text }) ? `${label({ ...item, name: text })} existe déjà.` : "" });
 
   function store(next) {
     const now = load(), list = now.items ??= [], at = list.findIndex(i => i.id === item.id);
@@ -139,14 +144,16 @@ function openItem(id, host, close, type) {
       return;
     }
     const all = fields(), jumps = used(item), last = jumps.filter(j => j.date).map(j => j.date).sort().at(-1);
-    const facts = all.filter(f => !["number", "name", "canopy", "colors", "notes"].includes(f.key)).map(f => {
+    const facts = all.filter(f => !["number", "name", "canopy", "container", "colors", "notes"].includes(f.key)).map(f => {
       const value = shown(f, item);
       return value && `<button type="button" data-key="${f.key}"><b>${value}</b><span>${f.name}</span></button>`;
     }).join("");
-    const left = all.filter(f => item[f.key] == null).length, title = item.type === "rig" ? item.canopy : TYPES[item.type].title;
-    box.innerHTML = `${head}<div class="stage">${drawing(item)}</div>
-      <button type="button" data-key="${item.type === "rig" ? "number" : "name"}"><h1>${safe(label(item) || TYPES[item.type].title)}</h1></button>
-      ${item.type === "rig" ? title ? `<button type="button" class="spot" data-key="canopy">${safe(title)}</button>` : "" : `<p class="soft">${title}</p>`}
+    const left = all.filter(f => item[f.key] == null).length,
+      sides = item.type === "rig" ? views(item, canopy(item.colors)) : null, name = (key, word) => `<button type="button" data-key="${key}"${item[key] ? "" : ' class="void"'}><span>${word}</span><b>${item[key] ? safe(item[key]) : "+ Nom"}</b></button>`;
+    box.innerHTML = `${head}<div class="stage">${sides ? picture(sides[view][1], "gear-art") : drawing(item)}</div>
+      ${sides ? `<div class="sides" role="group" aria-label="Vue">${sides.map(([word], i) => `<button type="button" data-view="${i}" aria-pressed="${i === view}">${word}</button>`).join("")}</div>
+      <button type="button" class="tag" data-key="number">Équipement ${label(item)}</button><div class="names">${name("canopy", "Voile")}${name("container", "Harnais")}</div>`
+      : `<button type="button" data-key="name"><h1>${safe(label(item) || TYPES[item.type].title)}</h1></button><p class="soft">${TYPES[item.type].title}</p>`}
       ${fresh ? "" : `<div class="chiffres"><div><b>${jumps.length}</b><span>${jumps.length > 1 ? "Sauts" : "Saut"}</span></div>${last ? `<div><b>${day(last)}</b><span>Dernier saut</span></div>` : ""}</div>`}
       ${facts && `<div class="details">${facts}</div>`}
       ${item.notes ? `<button type="button" class="story" data-key="notes"><span>${safe(item.notes)}</span></button>` : ""}
@@ -157,7 +164,8 @@ function openItem(id, host, close, type) {
   box.addEventListener("click", event => {
     const b = event.target.closest("button");
     if (!b) return;
-    if (b.dataset.pick) start(b.dataset.pick);
+    if (b.dataset.view) { view = Number(b.dataset.view); draw(); }
+    else if (b.dataset.pick) start(b.dataset.pick);
     else if (b.dataset.key) edit(fields().find(f => f.key === b.dataset.key), item, same(), host, change => draw(apply(change) ? "" : refused));
     else if ("fill" in b.dataset) guide(fields().filter(f => item[f.key] == null), tools);
     else if ("modify" in b.dataset) modify(fields(), { ...tools, remove: fresh ? null : {
