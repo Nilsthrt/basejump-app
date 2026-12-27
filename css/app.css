@@ -41,7 +41,6 @@ ol{margin:0;padding:0;list-style:none}
 .art{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 170.6px);width:100%;height:calc(100% - env(safe-area-inset-top) - 170.6px)}
 .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:48px;margin-left:-4px;font-weight:600}
 .empty{margin:0;padding-top:18px;border-top:2px solid var(--ink);color:var(--soft)}
-.jumper{transition:color .2s}
 .beacon{animation:beacon 2.4s ease-in-out infinite}
 @keyframes beacon{50%{opacity:.05}}
 @media (prefers-reduced-motion:reduce){.beacon{animation:none}}
