@@ -37,7 +37,7 @@ export const FIELDS = [
   { key: "opening", name: "Ouverture", zone: "details", type: "text", quick: ["Axée", "Décalée à gauche", "Décalée à droite", "180°"], hint: "Axée" },
   { key: "landing", name: "Posé", zone: "details", type: "text", hint: "Lieu du posé" },
   { key: "gear", name: "Matériel", zone: "details", type: "text", hint: "#1", keep: true, quick: () => offers("rig"), show: j => safe([j.gear, about(j.gear)].filter(Boolean).join(" ")) },
-  { key: "extras", name: "Accessoires", zone: "details", type: "text", many: true, hint: "Casque, caméra…", keep: true, quick: () => offers("other") },
+  { key: "extras", name: "Accessoires", zone: "details", type: "text", many: true, hint: "Casque, caméra…", keep: true, quick: () => offers("other"), never: /snatch|pitch|extracteur/i },
   { key: "suit", name: "Vêtement", zone: "details", type: "text", hint: "Tenue portée", keep: true, quick: () => offers("suit") },
   { key: "friends", name: "Amis", zone: "details", type: "text", many: true, hint: "Prénoms, avec des virgules" },
   { key: "notes", name: "Description", type: "long" },

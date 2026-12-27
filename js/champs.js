@@ -57,7 +57,7 @@ export function edit(field, jump, jumps, host, done, guide) {
     const used = [...jumps].sort((a, b) => b.number - a.number).map(j => j[field.key]).filter(Boolean).flatMap(v => field.many ? v.split(",").map(t => t.trim()) : [v]);
     // Un choix rapide est un texte, ou { name, about } pour ajouter une précision.
     const ready = (typeof field.quick === "function" ? field.quick() : field.quick ?? []).map(q => q.name ? q : { name: q });
-    const names = [...ready, ...[...new Set(used)].filter(u => !ready.some(q => q.name === u)).map(name => ({ name }))];
+    const names = [...ready, ...[...new Set(used)].filter(u => !ready.some(q => q.name === u) && !field.never?.test(u)).map(name => ({ name }))];
     whole = names.some(n => plain(n.name) === plain(typed));
     // Sans rien taper, seulement les spots de la catégorie choisie.
     if (field.type === "place") names.push(...field.known.filter(k => (typed || !jump.object || k.object === jump.object) && !names.some(n => n.name === k.name)));

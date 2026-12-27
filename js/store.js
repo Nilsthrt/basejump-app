@@ -4,13 +4,28 @@ const KEY = "basejump:carnet";
 
 // Le matériel donné par Nils. `art` : son dessin dans js/dessins.js. `kit` : ce qui a déjà été ajouté à ce carnet,
 // pour ne jamais remettre un matériel qu'il a supprimé.
-const KIT = 2;
+const KIT = 3;
+const SNATCH = /^(?:snatch|pitch|extracteur)\s*(\d+(?:[.,]\d+)?)?\s*(?:pouces|")?$/i;
 const rigs = () => [{ id: "mat-1", type: "rig", number: 1, canopy: "ALL-T", container: "Alien UL", art: "allt" }];
 const pitches = () => [[36, "rouge"], [38, "blanc"], [44, "bleu"], [48, "noir"]].map(([size, color]) => ({ id: `pitch-${size}`, type: "pilot", size, colors: [color] }));
 function stock(data) {
   if (data.kit >= KIT) return false;
   data.items ??= rigs();
-  for (const p of pitches()) if (!data.items.some(i => i.type === "pilot" && i.size === p.size || i.id === p.id)) data.items.push(p);
+  if (!(data.kit >= 2)) for (const p of pitches()) if (!data.items.some(i => i.type === "pilot" && i.size === p.size || i.id === p.id)) data.items.push(p);
+  // Le snatch, c'est le pitch : il quitte les accessoires. Sa taille passe dans la case Pitch si elle est vide.
+  data.items = data.items.filter(i => !(i.type === "other" && SNATCH.test(i.name ?? "")));
+  for (const j of [...data.jumps, ...(data.spots ?? [])]) {
+    if (!j.extras) continue;
+    const left = j.extras.split(",").map(t => t.trim()).filter(t => {
+      const found = SNATCH.exec(t);
+      if (!found) return Boolean(t);
+      const size = Number(found[1]?.replace(",", ".")), own = size && data.items.find(i => i.type === "pilot" && i.size === size);
+      if (size) j.pitch ??= `${own?.name || "Pitch"} ${size.toLocaleString("fr-FR")}`;
+      // Sans taille et sans pitch noté, on garde le mot plutôt que de perdre l'info.
+      return !j.pitch;
+    });
+    if (left.length) j.extras = left.join(", "); else delete j.extras;
+  }
   data.kit = KIT;
   return true;
 }
