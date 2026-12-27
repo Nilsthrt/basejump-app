@@ -19,7 +19,7 @@ h1{margin:0;font-weight:800;letter-spacing:-.03em;line-height:1}
 #menu span{color:var(--soft);font-size:15px}
 .page{display:flex;flex-direction:column;height:100%;overflow:hidden;padding:calc(env(safe-area-inset-top) + 8px) 24px calc(env(safe-area-inset-bottom) + 20px)}
 .page h1{font-size:40px;margin:14px 0 28px}
-.scene{display:flex;flex-direction:column;padding-bottom:0}
+.scene{position:relative;display:flex;flex-direction:column;padding-bottom:0}
 .scene h1{margin-bottom:12px}
 .scene .empty{padding:0;border:0}
 .count{margin:-16px 0 16px;color:var(--soft)}
@@ -31,11 +31,13 @@ ol{margin:0;padding:0;list-style:none}
 .list span{color:var(--soft)}
 /* Sur une lettre, les sauts sont posés par-dessus le décor */
 .scene .list{justify-content:start;position:relative;z-index:1;flex:none;height:0;grid-auto-rows:clamp(37px,5.6vh,48px);row-gap:clamp(6px,1.4vh,12px)}
-.scene .list li{min-width:104px;padding:0 16px;border:0;background:#fff4de;color:var(--dark)}
-.scene .list+.art{margin-top:12px}
+.scene .list li{padding:0;border:0}
+/* Pas de fond : un simple contour, à la couleur du ciel, garde le texte lisible sur les parties sombres */
+.scene .list b{text-shadow:4px 0px var(--sky),3.7px 1.5px var(--sky),2.8px 2.8px var(--sky),1.5px 3.7px var(--sky),0px 4px var(--sky),-1.5px 3.7px var(--sky),-2.8px 2.8px var(--sky),-3.7px 1.5px var(--sky),-4px 0px var(--sky),-3.7px -1.5px var(--sky),-2.8px -2.8px var(--sky),-1.5px -3.7px var(--sky),0px -4px var(--sky),1.5px -3.7px var(--sky),2.8px -2.8px var(--sky),3.7px -1.5px var(--sky)}
+/* Position fixe : le nombre de sauts ne déplace jamais le décor */
+.art{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 170.6px);width:100%;height:calc(100% - env(safe-area-inset-top) - 170.6px)}
 .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:48px;margin-left:-4px;font-weight:600}
 .empty{margin:0;padding-top:18px;border-top:2px solid var(--ink);color:var(--soft)}
-.art{flex:1;min-height:0;width:calc(100% + 48px);margin:24px -24px 0}
 .beacon{animation:beacon 2.4s ease-in-out infinite}
 @keyframes beacon{50%{opacity:.05}}
 @media (prefers-reduced-motion:reduce){.beacon{animation:none}}
