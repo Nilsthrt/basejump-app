@@ -18,9 +18,6 @@ h1{margin:0;font-weight:800;letter-spacing:-.03em;line-height:1}
 #menu span{color:var(--soft);font-size:15px}
 .page{height:100%;overflow:hidden;padding:calc(env(safe-area-inset-top) + 8px) 24px calc(env(safe-area-inset-bottom) + 20px)}
 .page h1{font-size:40px;margin:14px 0 28px}
-.page h1:has(+.word){margin-bottom:6px}
-.word{margin:0 0 24px;color:var(--soft)}
-.word b{color:var(--ink)}
 .back{display:inline-flex;align-items:center;gap:8px;min-height:48px;margin-left:-4px;font-weight:600}
 .empty{margin:0;padding-top:18px;border-top:2px solid var(--ink);color:var(--soft)}
 .cliff{position:absolute;inset:0 0 0 auto;width:42%;height:100%}

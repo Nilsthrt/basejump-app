@@ -6,13 +6,13 @@ const menu = document.getElementById("menu");
 const letters = document.getElementById("letters");
 
 letters.innerHTML = objects.map(o =>
-  `<button type="button" data-open="${o.id}" aria-label="${o.word}, ${o.title}">${o.letter}</button>`).join("");
+  `<button type="button" data-open="${o.id}" aria-label="${o.title}">${o.letter}</button>`).join("");
 
 menu.innerHTML = sections.map(s =>
   `<li><button type="button" data-open="${s.id}"><b>${s.title}</b><span>${s.hint}</span></button></li>`).join("");
 
 function open(section) {
-  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button><h1>${section.title}</h1>${section.word ? `<p class="word"><b>${section.letter}</b>${section.word.slice(1)}</p>` : ""}<p class="empty">${section.empty}</p>`;
+  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button><h1>${section.title}</h1><p class="empty">${section.empty}</p>`;
   home.hidden = true;
   page.hidden = false;
   page.querySelector(".back").onclick = () => {
