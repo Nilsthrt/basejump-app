@@ -1,5 +1,6 @@
 import { sections, objects } from "./sections.js";
 import { scenes } from "./scenes.js";
+import { load } from "./store.js";
 
 const home = document.getElementById("home");
 const page = document.getElementById("page");
@@ -43,11 +44,25 @@ function setMode(name) {
 }
 setMode(document.documentElement.dataset.mode ?? "jour");
 
+// Une lettre montre ses sauts, le menu Sauts les montre tous.
+function jumpList(section) {
+  const isObject = objects.some(o => o.id === section.id);
+  if (!isObject && section.id !== "sauts") return "";
+  const jumps = load().jumps.filter(j => !isObject || j.object === section.id).sort((a, b) => a.number - b.number);
+  if (!jumps.length) return "";
+  const count = `<p class="count">${jumps.length} saut${jumps.length > 1 ? "s" : ""}</p>`;
+  const items = jumps.map(j => {
+    const object = objects.find(o => o.id === j.object);
+    return `<li><b>Saut ${j.number}</b>${isObject ? "" : `<span>${object.title}</span>`}</li>`;
+  }).join("");
+  return `${count}<ol class="${isObject ? "grid" : "list"}">${items}</ol>`;
+}
+
 function open(section) {
   const scene = scenes[section.id];
   paint(scene);
   page.classList.toggle("scene", Boolean(scene));
-  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button><h1>${section.title}</h1><p class="empty">${section.empty}</p>${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
+  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button><h1>${section.title}</h1>${jumpList(section) || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
   home.hidden = true;
   page.hidden = false;
   page.querySelector(".back").onclick = () => {

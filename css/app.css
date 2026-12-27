@@ -17,11 +17,20 @@ h1{margin:0;font-weight:800;letter-spacing:-.03em;line-height:1}
 #menu button:active{background:var(--signal)}
 #menu b{display:block;font-size:27px;line-height:1.15;letter-spacing:-.02em}
 #menu span{color:var(--soft);font-size:15px}
-.page{height:100%;overflow:hidden;padding:calc(env(safe-area-inset-top) + 8px) 24px calc(env(safe-area-inset-bottom) + 20px)}
+.page{display:flex;flex-direction:column;height:100%;overflow:hidden;padding:calc(env(safe-area-inset-top) + 8px) 24px calc(env(safe-area-inset-bottom) + 20px)}
 .page h1{font-size:40px;margin:14px 0 28px}
 .scene{display:flex;flex-direction:column;padding-bottom:0}
 .scene h1{margin-bottom:12px}
 .scene .empty{padding:0;border:0}
+.count{margin:-16px 0 16px;color:var(--soft)}
+.scene .count{margin:0 0 12px}
+ol{margin:0;padding:0;list-style:none}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);column-gap:12px}
+.grid li{padding:10px 0;border-top:2px solid var(--ink)}
+.list{flex:1;min-height:0;display:grid;grid-auto-rows:minmax(0,64px)}
+.list li{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ink)}
+.list b{font-size:20px;letter-spacing:-.01em}
+.list span{color:var(--soft)}
 .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:48px;margin-left:-4px;font-weight:600}
 .empty{margin:0;padding-top:18px;border-top:2px solid var(--ink);color:var(--soft)}
 .art{flex:1;min-height:0;width:calc(100% + 48px);margin:24px -24px 0}
