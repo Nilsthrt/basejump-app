@@ -310,3 +310,6 @@ rect.cells{fill:var(--signal);stroke:var(--ink);stroke-width:2}
 .names .void b{color:var(--soft);font-weight:400}
 /* Les coutures restent sombres sur le tissu clair, même la nuit */
 :is(.gear-art,.mini)[viewBox^="-560"] .cells path,:is(.gear-art,.mini)[viewBox^="-560"] .seams,[viewBox^="285"] .seams{stroke:#3a1230}
+.stage{position:relative}
+.solid3d{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.stage .hint{position:absolute;left:0;right:0;bottom:2px;margin:0;color:var(--soft);font-size:14px;text-align:center;pointer-events:none}

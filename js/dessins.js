@@ -2,7 +2,7 @@
 import { COLORS } from "./champs.js";
 
 const n1 = n => Math.round(n * 10) / 10;
-const ink = "#241a24", white = COLORS.blanc[1], blue = "#2a5fc4", red = COLORS.rouge[1], grey = "#6f6670";
+export const ink = "#241a24", white = COLORS.blanc[1], blue = "#2a5fc4", red = COLORS.rouge[1], grey = "#6f6670";
 const fill = (d, color) => `<path style="fill:${color}" d="${d}"/>`;
 // Demi-voile donnée de l'extérieur vers le milieu, puis complétée par symétrie.
 const whole = half => [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y])];
@@ -43,6 +43,7 @@ const claw = [[495, 386, 438, 482], [532, 384, 466, 489], [552, 387, 498, 501], 
   for (const [t, w] of [[.1, 2], [.22, 4], [.36, 6], [.4, 11], [.44, 6], [.6, 6], [.64, 10], [.68, 5], [.86, 2]]) right.unshift(point(t, -w));
   return `M${x} ${y}L${left.join("L")}L${u} ${v}L${right.join("L")}z`;
 }).join("");
+const flap = "M421 110H468L495 182 498 220 558 318Q570 345 570 400V480L566 557Q552 585 533 605L531 628 478 657Q444 680 443 704H430Q421 690 421 640z";
 const mirror = html => `<g transform="translate(1189) scale(-1 1)">${html}</g>`;
 // Cuissarde : le tour de cuisse, sa partie basse, la partie intérieure et la boucle.
 const leg = (outer, base, inner) => `<path class="web" d="M445 704 420 722M478 704Q466 724 444 738M548 776V826M568 776L564 834"/>
@@ -52,7 +53,7 @@ const shell = "M421 110H480Q500 148 595 150 690 148 709 110H768V640Q766 690 760 
 
 // Le harnais fermé, côté rabats. `a` à gauche, `b` à droite.
 function pack(a, b, claws) {
-  const flap = "M421 110H468L495 182 498 220 558 318Q570 345 570 400V480L566 557Q552 585 533 605L531 628 478 657Q444 680 443 704H430Q421 690 421 640z", strip = "M421 205Q434 420 432 704 421 690 421 640z";
+  const strip = "M421 205Q434 420 432 704 421 690 421 640z";
   return `<g class="cells">${leg(ink, b, ink)}${mirror(leg(ink, b, ink))}${fill(shell, white)}${fill("M476 656H713V705H476z", ink)}${fill(flap, a)}${fill(strip, b)}${mirror(fill(flap, b) + fill(strip, a))}</g>
     <path class="seams" d="M495 182 595 315 693 182M595 315 580 331V578L595 590 531 628M595 590 658 628"/>${claws ? `<path class="claws" d="${claw}"/>${mirror(`<path class="claws" d="${claw}"/>`)}` : ""}`;
 }
@@ -66,7 +67,8 @@ function straps(a, b) {
 }
 
 const frame = (box, art) => ({ box, art });
-const dress = colors => { const [a = "gris", b = a] = colors ?? []; return [COLORS[a][1], COLORS[b][1]]; };
+export const cuts = { shell, flap, claw };
+export const dress = colors => { const [a = "gris", b = a] = colors ?? []; return [COLORS[a][1], COLORS[b][1]]; };
 
 // Les vues d'un équipement. `art` : dessin fait pour lui, sinon ses couleurs choisies.
 export function views(item, simple) {

@@ -2,6 +2,7 @@
 // Un saut garde le nom écrit, comme sur le carnet papier ; le lien se fait par ce nom.
 import { load, save } from "./store.js";
 import { views, miniArt } from "./dessins.js";
+import { stage } from "./trois.js";
 import { COLORS, safe, plain, day, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
 
 const NAME = { key: "name", name: "Nom", type: "text" };
@@ -101,7 +102,7 @@ export function gearScreen(root) {
 // `id` absent : nouveau matériel, gardé seulement après « Enregistrer ».
 function openItem(id, host, close, type) {
   const fresh = !id;
-  let item = fresh ? null : items().find(i => i.id === id), touched = false, sure = false, changed = false, view = 0;
+  let item = fresh ? null : items().find(i => i.id === id), touched = false, sure = false, changed = false, view = 0, model;
   const { box, end } = overlay(host, "item", "");
   const same = () => items().filter(i => i.type === item.type);
   const taken = next => items().some(i => i.id !== next.id && i.type === next.type && plain(label(i)) === plain(label(next)));
@@ -137,6 +138,14 @@ function openItem(id, host, close, type) {
     draw();
     guide(fields().filter(f => f.key !== "number"), tools);
   }
+  // En volume si le téléphone le permet ; une seule scène, gardée d'un affichage à l'autre.
+  function solid() {
+    if (model === undefined) {
+      model = stage("Voile ou harnais en volume, à faire tourner du doigt");
+      model?.canvas.addEventListener("touched", () => { box.querySelector(".hint")?.remove(); model.known = true; });
+    }
+    return model;
+  }
   function draw(message = "") {
     const head = `<div class="top"><button type="button" class="back">${arrow}Retour</button>${item ? '<button type="button" data-modify>Modifier</button>' : ""}</div>`;
     if (!item) {
@@ -149,8 +158,8 @@ function openItem(id, host, close, type) {
       return value && `<button type="button" data-key="${f.key}"><b>${value}</b><span>${f.name}</span></button>`;
     }).join("");
     const left = all.filter(f => item[f.key] == null).length,
-      sides = item.type === "rig" ? views(item, canopy(item.colors)) : null, name = (key, word) => `<button type="button" data-key="${key}"${item[key] ? "" : ' class="void"'}><span>${word}</span><b>${item[key] ? safe(item[key]) : "+ Nom"}</b></button>`;
-    box.innerHTML = `${head}<div class="stage">${sides ? picture(sides[view][1], "gear-art") : drawing(item)}</div>
+      sides = item.type === "rig" ? solid() ? [["Voile"], ["Harnais"]] : views(item, canopy(item.colors)) : null, name = (key, word) => `<button type="button" data-key="${key}"${item[key] ? "" : ' class="void"'}><span>${word}</span><b>${item[key] ? safe(item[key]) : "+ Nom"}</b></button>`;
+    box.innerHTML = `${head}<div class="stage">${sides ? model ? model.known ? "" : '<p class="hint">Fais-la tourner du doigt</p>' : picture(sides[view][1], "gear-art") : drawing(item)}</div>
       ${sides ? `<div class="sides" role="group" aria-label="Vue">${sides.map(([word], i) => `<button type="button" data-view="${i}" aria-pressed="${i === view}">${word}</button>`).join("")}</div>
       <button type="button" class="tag" data-key="number">Équipement ${label(item)}</button><div class="names">${name("canopy", "Voile")}${name("container", "Harnais")}</div>`
       : `<button type="button" data-key="name"><h1>${safe(label(item) || TYPES[item.type].title)}</h1></button><p class="soft">${TYPES[item.type].title}</p>`}
@@ -159,8 +168,9 @@ function openItem(id, host, close, type) {
       ${item.notes ? `<button type="button" class="story" data-key="notes"><span>${safe(item.notes)}</span></button>` : ""}
       ${left ? `<button type="button" class="more" data-fill>Compléter, ${left} info${left > 1 ? "s" : ""} en plus</button>` : ""}
       <p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer</button>' : ""}`;
+    if (sides && model) { box.querySelector(".stage").prepend(model.canvas); model.show(view ? "harnais" : "voile", item); }
   }
-  const leave = () => { end(); if (changed) close?.(); };
+  const leave = () => { model?.end(); end(); if (changed) close?.(); };
   box.addEventListener("click", event => {
     const b = event.target.closest("button");
     if (!b) return;
