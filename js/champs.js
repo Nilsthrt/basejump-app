@@ -1,5 +1,5 @@
 // Saisie partagée par les sauts et le matériel : un champ, une suite de champs, ou tout en liste.
-import { kinds } from "./sections.js";
+import { objects, kinds } from "./sections.js";
 
 export const safe = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export const plain = text => String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -7,12 +7,17 @@ export const day = (iso, month = "short") => new Intl.DateTimeFormat("fr-FR", { 
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export const arrow = '<svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>';
 const num = text => { const n = parseFloat(String(text).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? n : null; };
+export const pencil = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.2-4.8L16.6 3.8l3.6 3.6L8.8 18.8zM14 6.4l3.6 3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
 export const fr = n => n.toLocaleString("fr-FR");
 
 export const COLORS = {
   noir: ["Noir", "#241a24"], blanc: ["Blanc", "#fbf6ec"], gris: ["Gris", "#8f8a90"], rouge: ["Rouge", "#c22f2a"], orange: ["Orange", "#f4633a"],
   jaune: ["Jaune", "#f3b52f"], vert: ["Vert", "#4d8a4b"], bleu: ["Bleu", "#2c6aa8"], violet: ["Violet", "#6c3b8c"], rose: ["Rose", "#e27a9c"],
 };
+// La couleur de la barre d'état. L'iPhone garde parfois l'ancienne si la balise est seulement modifiée : on la remplace.
+const bar = () => document.querySelector('meta[name="theme-color"]');
+export const tinted = () => bar().content;
+export function tint(color) { const old = bar(), next = old.cloneNode(); next.content = color; old.replaceWith(next); }
 export const refused = "Le téléphone n'a pas pu enregistrer.";
 
 export function overlay(host, name, html) {
@@ -34,11 +39,11 @@ export function edit(field, jump, jumps, host, done, guide) {
     size: () => `<label class="unit"><input name="a" type="text" inputmode="decimal" value="${value ?? ""}"><span>${field.unit}</span></label>`,
     colors: () => `<div class="colors">${Object.entries(COLORS).map(([id, [name, hex]]) => `<button type="button" data-color="${id}" aria-pressed="${(value ?? []).includes(id)}"><i style="background:${hex}"></i>${name}</button>`).join("")}</div><p>Une ou deux couleurs.</p>`,
     date: () => `<input name="a" type="date" value="${value ?? ""}">`,
-    kind: () => `<div class="kinds">${kinds.map(k => `<button type="button" data-kind="${k.id}" aria-pressed="${k.id === value}">${k.title}</button>`).join("")}</div>`,
+    kind: () => `<div class="kinds">${objects.map(k => `<button type="button" data-kind="${k.id}" aria-pressed="${k.id === value}">${k.title}</button>`).join("")}</div>`,
     choice: () => `<div class="kinds">${field.of.map(o => `<button type="button" data-choice="${o}" aria-pressed="${o === value}">${o}</button>`).join("")}</div>`,
     duration: () => `<div class="pair"><label class="unit"><input name="a" type="text" inputmode="numeric" value="${value == null ? "" : Math.floor(value / 60) || ""}"><span>min</span></label><label class="unit"><input name="b" type="text" inputmode="decimal" value="${value == null ? "" : fr(Math.round((value % 60) * 10) / 10)}"><span>s</span></label></div>`,
     wind: () => `<div class="pair"><label class="unit"><span>de</span><input name="a" type="text" inputmode="decimal" value="${value?.[0] ?? ""}"></label><label class="unit"><span>à</span><input name="b" type="text" inputmode="decimal" value="${value?.[1] ?? ""}"><span>km/h</span></label></div>`,
-    long: () => `<textarea name="a" maxlength="2000">${safe(value ?? "")}</textarea>`,
+    long: () => `<textarea name="a" maxlength="2000" placeholder="${field.hint ?? ""}">${safe(value ?? "")}</textarea>`,
   }[field.type] ?? (() => `<input name="a" type="text" maxlength="${field.max ?? 120}" autocomplete="off" enterkeyhint="done" placeholder="${field.hint ?? ""}" value="${safe(value ?? "")}">`);
   const { box, end } = overlay(host, "edit", `<form><div class="top"><button type="button" ${guide ? "data-stop>Terminer" : "data-cancel>Annuler"}</button>${field.type === "kind" ? "" : `<button type="submit">${guide && guide.at < guide.of ? "Suivant" : "OK"}</button>`}</div>${guide ? `<div class="steps" role="img" aria-label="Étape ${guide.at} sur ${guide.of}">${Array.from({ length: guide.of }, (_, i) => `<i${i < guide.at ? ' class="on"' : ""}></i>`).join("")}</div>` : ""}
     <h1>${field.title ?? field.name}</h1>${control()}<p class="wrong" role="alert"></p><div class="quick"></div></form>`);
@@ -160,14 +165,15 @@ export const shown = (field, item) => {
 };
 
 // Tout en liste, pour corriger ou supprimer. `remove` absent : rien à supprimer encore.
-export function modify(fields, { item, list, host, apply, done, remove, title = () => "Modifier" }) {
+export function modify(fields, { item, list, host, apply, done, remove, foot, title = () => "Modifier" }) {
   const { box, end } = overlay(host, "modif", "");
   let sure = false;
   const rows = (message = "") => {
     const top = box.querySelector(".rows")?.scrollTop ?? 0;
     box.innerHTML = `<div class="top"><h1>${title()}</h1><button type="button" data-ok>OK</button></div><div class="rows">${fields.map((f, i) =>
-      `<button type="button" data-field="${i}"><span>${f.name}</span><b>${shown(f, item()) || "+"}</b></button>`).join("")}${remove ? `<button type="button" class="drop" data-delete>${sure ? remove.sure : remove.ask}</button>` : ""}</div><p class="wrong" role="alert">${message}</p>`;
+      `<button type="button" data-field="${i}"><span>${f.name}</span><b>${shown(f, item()) || "+"}</b></button>`).join("")}${remove ? `<button type="button" class="drop" data-delete>${sure ? remove.sure : remove.ask}</button>` : ""}</div>${foot ? "<div data-foot></div>" : ""}<p class="wrong" role="alert">${message}</p>`;
     box.querySelector(".rows").scrollTop = top;
+    foot?.(box.querySelector("[data-foot]"));
   };
   box.addEventListener("click", event => {
     const b = event.target.closest("button");

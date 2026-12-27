@@ -4,9 +4,10 @@ import { load } from "./store.js";
 import { addJumper } from "./jumper.js";
 import { spotsMap } from "./map.js";
 import { glass, searchScreen } from "./search.js";
-import { openJump, openBackup, pickJumps } from "./saut.js";
+import { openJump, openSettings, pickJumps } from "./saut.js";
+import { startBackup, state as backup } from "./sauvegarde.js";
 import { gearScreen } from "./materiel.js";
-import { safe, day } from "./champs.js";
+import { safe, day, tint } from "./champs.js";
 
 const search = { id: "recherche", title: "Rechercher", empty: "" };
 document.getElementById("glass").innerHTML = glass;
@@ -22,14 +23,13 @@ letters.innerHTML = objects.map(o =>
 menu.innerHTML = sections.map(s =>
   `<li><button type="button" data-open="${s.id}"><b>${s.title}</b><span>${s.hint}</span></button></li>`).join("");
 
-const themeColor = document.querySelector('meta[name="theme-color"]');
 
 // La couleur du décor va jusque sous la barre d'état et le bas de l'écran.
 function paint(scene) {
   const style = document.documentElement.style;
   for (const [name, value] of [["--sky", scene?.bg], ["--ink", scene?.ink], ["--soft", scene?.soft]])
     value ? style.setProperty(name, value) : style.removeProperty(name);
-  themeColor.content = scene?.bg ?? getComputedStyle(document.documentElement).getPropertyValue("--sky").trim();
+  tint(scene?.bg ?? getComputedStyle(document.documentElement).getPropertyValue("--sky").trim());
 }
 
 // Mode jour ou nuit, choisi par le bouton de l'accueil et gardé sur le téléphone.
@@ -67,13 +67,14 @@ function jumpList(section) {
   return `${count}<ol class="list">${items}</ol>`;
 }
 
-function open(section, back = 0) {
+// `from` : la page qui a ouvert la recherche, pour y revenir.
+function open(section, back = 0, from = null) {
   const isObject = objects.includes(section), book = isObject || section.id === "sauts";
   const scene = scenes[section.id];
   const list = jumpList(section);
   paint(scene);
   page.classList.toggle("scene", Boolean(scene));
-  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button>${book ? '<button type="button" class="add" aria-label="Ajouter un saut">+</button>' : ""}${section.id === "sauts" && list ? '<button type="button" class="trash" aria-label="Supprimer des sauts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>' : ""}<h1>${section.title}</h1>${list || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}${section.id === "sauts" ? '<button type="button" class="copy">Copie de sauvegarde</button>' : ""}`;
+  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>${from?.title ?? "Accueil"}</button>${section.id === "sauts" && list ? `<button type="button" class="seek" aria-label="Rechercher un saut">${glass}</button>` : ""}${book ? '<button type="button" class="add" aria-label="Ajouter un saut">+</button>' : ""}${section.id === "sauts" && list ? '<button type="button" class="trash" aria-label="Supprimer des sauts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>' : ""}<h1>${section.title}</h1>${list || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
   page.classList.toggle("book", section.id === "sauts");
   page.classList.remove("picking");
   let startJumper;
@@ -102,10 +103,10 @@ function open(section, back = 0) {
       const id = event.target.closest("[data-jump]")?.dataset.jump;
       if (id) openJump(id, page, { close: again });
     });
+    const seek = page.querySelector(".seek");
+    if (seek) seek.onclick = () => open(search, 0, section);
     const trash = page.querySelector(".trash");
     if (trash) trash.onclick = () => pickJumps(page, () => again(true));
-    const copy = page.querySelector(".copy");
-    if (copy) copy.onclick = () => openBackup(page, again);
   }
   const fill = section === search ? searchScreen : { spots: spotsMap, materiel: gearScreen }[section.id];
   if (fill) {
@@ -115,6 +116,7 @@ function open(section, back = 0) {
     fill(root);
   }
   page.querySelector(".back").onclick = () => {
+    if (from) { open(from); page.querySelector(".seek")?.focus({ preventScroll: true }); return; }
     paint(null);
     page.hidden = true;
     home.hidden = false;
@@ -126,6 +128,15 @@ home.addEventListener("click", event => {
   const id = event.target.closest("[data-open]")?.dataset.open;
   if (id) open([...objects, ...sections, search].find(s => s.id === id));
 });
+
+// Les réglages, discrets sous la lune. Un point signale une sauvegarde à vérifier.
+const gear = document.getElementById("gear");
+gear.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2.5h3.4l.5 2.7 1.9.8 2.3-1.6 2.4 2.4-1.6 2.3.8 1.9 2.7.5v3l-2.7.5-.8 1.9 1.6 2.3-2.4 2.4-2.3-1.6-1.9.8-.5 2.7h-3.4l-.5-2.7-1.9-.8-2.3 1.6-2.4-2.4 1.6-2.3-.8-1.9-2.7-.5v-3l2.7-.5.8-1.9L3.2 6.8l2.4-2.4L7.9 6l1.9-.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12.2" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+gear.onclick = () => openSettings(document.body);
+const warn = () => { const bad = Boolean(backup()?.error); gear.classList.toggle("alert", bad); gear.setAttribute("aria-label", bad ? "Réglages, sauvegarde à vérifier" : "Réglages"); };
+addEventListener("basejump-sauvegarde", warn);
+warn();
+startBackup();
 
 // Mise à jour : proposée, jamais imposée pendant l'utilisation.
 if ("serviceWorker" in navigator) {

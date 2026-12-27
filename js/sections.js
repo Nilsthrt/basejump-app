@@ -13,5 +13,5 @@ export const objects = [
   { id: "earth", letter: "E", title: "Earth", empty: "Aucun saut pour l'instant." },
 ];
 
-// Catégories du carnet : les quatre lettres, plus tout le reste.
+// « Autre » n'est plus proposé : gardé seulement pour lire un ancien saut noté ainsi.
 export const kinds = [...objects, { id: "autre", letter: "Autre", title: "Autre" }];

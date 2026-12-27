@@ -1,9 +1,11 @@
 // Fiche d'un saut : les données du carnet papier, sous le décor de sa catégorie. Tout se modifie en le touchant.
-import { kinds } from "./sections.js";
-import { safe, day, today, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
-import { STAYS, presetFor, rememberSpot, spotOffers, readSpots, readPins } from "./messpots.js";
+import { objects, kinds } from "./sections.js";
+import { tint, tinted, safe, day, today, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
+import { STAYS, presetFor, rememberSpot, spotOffers, readSpots, readPins, followPlace } from "./messpots.js";
+import { mountMedias, dropMedias, keepMedias, sweepDrafts, countMedias, allMedias } from "./medias.js";
 import { offers, readItems, asPitch } from "./materiel.js";
 import { load, save } from "./store.js";
+import { REPO, state, connect, disconnect, fetchCopy, adopted } from "./sauvegarde.js";
 import { spots } from "./spots.js";
 import { details } from "./details.js";
 import { scenes } from "./scenes.js";
@@ -40,13 +42,14 @@ export const FIELDS = [
   { key: "extras", name: "Accessoires", zone: "details", type: "text", many: true, hint: "Casque, caméra…", keep: true, quick: () => offers("other"), never: /snatch|pitch|extracteur/i },
   { key: "suit", name: "Vêtement", zone: "details", type: "text", hint: "Tenue portée", keep: true, quick: () => offers("suit") },
   { key: "friends", name: "Amis", zone: "details", type: "text", many: true, hint: "Prénoms, avec des virgules" },
+  { key: "incident", name: "Incidents", type: "long", hint: "Un problème sur ce saut ? Ce qui s'est passé, pourquoi, ce que tu en retiens." },
   { key: "notes", name: "Description", type: "long" },
 ];
 
 // Totaux par type jusqu'à ce saut compris, comme dans le carnet.
 function totals(jump, jumps) {
   const all = [...jumps.filter(j => j.id !== jump.id), jump].filter(j => j.number <= jump.number);
-  return `<p class="totals" aria-label="Totaux à ce saut">${kinds.map(k => `<span${k.id === jump.object ? ' class="on"' : ""}>${k.letter} <b>${all.filter(j => j.object === k.id).length}</b></span>`).join("")}</p>`;
+  return `<p class="totals" aria-label="Totaux à ce saut">${objects.map(k => `<span${k.id === jump.object ? ' class="on"' : ""}>${k.letter} <b>${all.filter(j => j.object === k.id).length}</b></span>`).join("")}</p>`;
 }
 
 const decor = scene => `<svg class="decor" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>`;
@@ -55,11 +58,11 @@ const decor = scene => `<svg class="decor" viewBox="0 232 390 612" preserveAspec
 function askDelete(ids, host, done) {
   const { jumps } = load(), gone = jumps.filter(j => ids.includes(j.id)).sort((a, b) => a.number - b.number), many = gone.length > 1;
   const gap = jumps.some(j => !ids.includes(j.id) && j.number > gone[0].number);
-  let shift = gap;
+  let shift = gap, medias = "";
   const { box, end } = overlay(host, "ask", "");
   const about = gone.slice(0, 6).map(j => `<p><b>Saut ${j.number}</b>${[j.place, j.date && day(j.date)].filter(Boolean).map(t => `, ${safe(t)}`).join("")}</p>`).join("") + (gone.length > 6 ? `<p>Et ${gone.length - 6} autre${gone.length > 7 ? "s" : ""}.</p>` : "");
   const show = (message = "") => {
-    box.innerHTML = `<h1>Supprimer ${many ? `ces ${gone.length} sauts` : `le saut ${gone[0].number}`}\u00a0?</h1><div class="gone">${about}</div><p>${many ? "Ils seront effacés" : "Il sera effacé"} pour de bon.</p>
+    box.innerHTML = `<h1>Supprimer ${many ? `ces ${gone.length} sauts` : `le saut ${gone[0].number}`}\u00a0?</h1><div class="gone">${about}</div><p>${many ? "Ils seront effacés" : "Il sera effacé"} pour de bon${medias && `, avec ${medias}`}.</p>
       ${gap ? `<button type="button" class="tick" data-shift aria-pressed="${shift}"><i></i>Renuméroter les sauts suivants, pour ne pas laisser de trou</button>` : ""}
       <p class="wrong" role="alert">${message}</p><button type="button" class="keep" data-yes>Supprimer</button><button type="button" class="keep line" data-no>Annuler</button>`;
   };
@@ -72,9 +75,11 @@ function askDelete(ids, host, done) {
     now.jumps = now.jumps.filter(j => !ids.includes(j.id));
     if (shift) for (const j of now.jumps) j.number -= gone.filter(g => g.number < j.number).length;
     try { save(now); } catch { return show(refused); }
+    for (const id of ids) dropMedias(`saut:${id}`);
     end(); done();
   });
   show();
+  countMedias(ids.map(id => `saut:${id}`)).then(text => { if (text && box.isConnected) { medias = text; show(); box.querySelector("[data-no]").focus({ preventScroll: true }); } }, () => {});
   box.querySelector("[data-no]").focus({ preventScroll: true });
 }
 // Dans la liste des sauts : toucher ceux à supprimer, puis confirmer. `done` redessine la liste.
@@ -108,9 +113,11 @@ export function openJump(id, host, { object, close } = {}) {
     ? { id: `saut-${Date.now().toString(36)}`, number: (latest?.number ?? 0) + 1, date: today(), object,
         ...Object.fromEntries(FIELDS.filter(f => f.keep && latest?.[f.key]).map(f => [f.key, latest[f.key]])) }
     : data.jumps.find(j => j.id === id);
+  const owner = `saut:${jump.id}`;
+  if (fresh) sweepDrafts();
   let changed = false, touched = false, sure = false, filled = false, keep = null;
   const { box, end } = overlay(host, "saut", "");
-  const theme = document.querySelector('meta[name="theme-color"]'), plainTheme = theme.content;
+  const plainTheme = tinted();
 
   function store(next) {
     const now = load(), at = now.jumps.findIndex(j => j.id === jump.id);
@@ -131,7 +138,7 @@ export function openJump(id, host, { object, close } = {}) {
     if (spot) change = { ...change, ...Object.fromEntries(STAYS.filter(k => spot[k] != null && (fresh || jump[k] == null || k === "object")).map(k => [k, spot[k]])) };
     const next = { ...jump, ...change };
     for (const k in next) if (next[k] === undefined) delete next[k];
-    if (!fresh && !store(next)) return false;
+    if (!fresh) { const before = jump.place; if (!store(next)) return false; followPlace(before, next.place); }
     jump = next; sure = false;
     return touched = true;
   }
@@ -146,13 +153,13 @@ export function openJump(id, host, { object, close } = {}) {
     top.classList.toggle("bare", !scene);
     top.innerHTML = `<div class="top"><button type="button" class="back">${arrow}Retour</button>${jump.object ? '<button type="button" data-modify>Modifier</button>' : ""}</div>${scene ? decor(scene) : ""}`;
     if (scene) addJumper(top.querySelector(".decor"), scene.jumper, null);
-    theme.content = scene?.bg ?? plainTheme;
+    tint(scene?.bg ?? plainTheme);
   }
   function draw(message = "") {
     hero();
     const body = box.querySelector(".body");
     if (!jump.object) {
-      body.innerHTML = `<h1>D'où as-tu sauté ?</h1><div class="choice">${kinds.map(k => {
+      body.innerHTML = `<h1>D'où as-tu sauté ?</h1><div class="choice">${objects.map(k => {
         const scene = scenes[k.id];
         return `<button type="button" data-pick="${k.id}"${scene ? ` style="background:${scene.bg};color:${scene.ink}"` : ""}><b>${k.title}</b>${scene ? decor(scene) : ""}</button>`;
       }).join("")}</div>`;
@@ -173,11 +180,14 @@ export function openJump(id, host, { object, close } = {}) {
     body.innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut ${jump.number}</h1></button>${jump.date ? `<button type="button" data-field="${at("date")}">${day(jump.date, "long")}</button>` : ""}</div>
       ${jump.place ? `<button type="button" class="spot" data-field="${at("place")}">${safe(jump.place)}</button>` : ""}
       ${zone("chiffres")}${zone("details")}
+      ${jump.incident ? `<button type="button" class="story incident" data-field="${at("incident")}"><b>Incidents</b><span>${safe(jump.incident)}</span></button>` : ""}
       ${jump.notes ? `<button type="button" class="story" data-field="${at("notes")}"><span>${safe(jump.notes)}</span></button>` : ""}
+      <div data-medias></div>
       ${left ? `<button type="button" class="more quiet" data-fill>Ajouter des détails</button>` : ""}
       ${memory}<p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer le saut</button>' : totals(jump, data.jumps)}`;
+    mountMedias(body.querySelector("[data-medias]"), owner, host, { draft: fresh, changed: () => { touched = true; sure = false; } });
   }
-  const leave = () => { theme.content = plainTheme; end(); close?.(changed); };
+  const leave = saved => { if (fresh && !saved) dropMedias(owner); tint(plainTheme); end(); close?.(changed); };
   box.addEventListener("click", event => {
     const b = event.target.closest("button");
     if (!b) return;
@@ -190,7 +200,7 @@ export function openJump(id, host, { object, close } = {}) {
     else if ("save" in b.dataset) {
       const wanted = jump.place && (keep ?? !presetFor(jump.place));
       if (!store(jump)) draw(refused);
-      else { if (wanted) rememberSpot(jump); leave(); }
+      else { if (wanted) rememberSpot(jump); keepMedias(owner); leave(true); }
     }
     else if (fresh && touched && !sure) { sure = true; draw("Saut non enregistré. Touche encore Retour pour l'abandonner."); if (!jump.object) leave(); }
     else leave();
@@ -201,7 +211,7 @@ export function openJump(id, host, { object, close } = {}) {
 }
 
 // Copie de sauvegarde : un fichier que l'on range où l'on veut, et que l'on peut relire.
-const TEXTS = ["place", "launch", "slider", "pitch", "gear", "extras", "opening", "landing", "suit", "friends", "notes"];
+const TEXTS = ["place", "launch", "slider", "pitch", "gear", "extras", "opening", "landing", "suit", "friends", "incident", "notes"];
 function read(raw) {
   const data = JSON.parse(raw), ids = new Set(), numbers = new Set();
   if (data?.app !== "basejump" || !Array.isArray(data.jumps)) throw new Error();
@@ -225,37 +235,79 @@ function read(raw) {
   return { ...load(), version: 1, jumps, ...(Array.isArray(data.spots) && { spots: readSpots(data.spots, tidy) }), ...(Array.isArray(data.pins) && { pins: readPins(data.pins) }), ...(Array.isArray(data.items) && { items: readItems(data.items), kit: Number.isInteger(data.kit) ? data.kit : 1 }) };
 }
 
-export function openBackup(host, close) {
-  let changed = false, waiting = null;
+// La clé GitHub, avec les deux choses à préparer avant.
+function askKey(host, done) {
+  const [, name] = REPO.split("/");
+  const { box, end } = overlay(host, "edit cle", `<form><div class="top"><button type="button" data-cancel>Annuler</button><button type="submit">OK</button></div><h1>Activer la sauvegarde</h1>
+    <ol><li><a href="https://github.com/new?name=${name}&visibility=private" target="_blank" rel="noopener">Crée le dépôt ${name}</a>, en privé.</li>
+    <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crée une clé</a> limitée à ce dépôt, avec le droit Contents en « Read and write ».</li>
+    <li>Colle la clé ici. Elle reste sur ce téléphone.</li></ol>
+    <input name="a" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" aria-label="Clé GitHub"><p class="wrong" role="alert"></p></form>`);
+  const form = box.querySelector("form"), wrong = box.querySelector(".wrong"), ok = box.querySelector("[type=submit]");
+  box.querySelector("[data-cancel]").onclick = event => { event.stopPropagation(); end(); };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const key = form.a.value.trim();
+    if (!key) return void (wrong.textContent = "Colle ta clé d'abord.");
+    ok.disabled = true; wrong.textContent = "Connexion…";
+    const problem = await connect(key);
+    if (!box.isConnected) return;
+    ok.disabled = false;
+    if (problem) wrong.textContent = problem; else { end(); done(); }
+  };
+}
+
+const LAST = "basejump:copie", moment = iso => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+export function openSettings(host) {
+  let waiting = null, sha = null, medias = "", sure = false;
   const { box, end } = overlay(host, "copie", "");
   const s = n => `${n} saut${n > 1 ? "s" : ""}`;
   const draw = (message = "") => {
-    const count = load().jumps.length;
-    box.innerHTML = `<div class="top"><button type="button" class="back">${arrow}Sauts</button></div><h1>Copie du carnet</h1>
-      <p>Tes ${s(count)}, ton matériel et tes spots sont gardés sur ce téléphone seulement. Une copie permet de tout retrouver si tu changes de téléphone ou supprimes l'app.</p>
-      <button type="button" class="keep" data-out>Sauvegarder une copie</button>
-      ${waiting ? `<button type="button" class="keep line" data-yes>Remplacer mes ${s(count)} par les ${s(waiting.jumps.length)} de la copie</button>` : '<label class="keep line">Relire une copie<input type="file" accept=".json,application/json"></label>'}
+    const count = load().jumps.length, auto = state();
+    let last = null; try { last = localStorage.getItem(LAST); } catch {}
+    box.innerHTML = `<div class="top"><button type="button" class="back">${arrow}Accueil</button></div><h1>Réglages</h1>
+      ${waiting ? `<p>Ton carnet actuel sera remplacé par cette copie.</p><button type="button" class="keep" data-yes>Remplacer mes ${s(count)} par les ${s(waiting.jumps.length)} de la copie</button><button type="button" class="keep line" data-no>Annuler</button>` : `
+      <h2>Sauvegarde automatique</h2><p>${!auto ? "Après chaque changement, ton carnet part dans un dépôt GitHub privé, comme pour HÉRITAGE." : auto.error ? auto.error : auto.date ? `À jour, le ${moment(auto.date)}.` : "Premier envoi en cours…"}</p>
+      ${auto ? `<button type="button" class="keep${auto.ahead ? "" : " line"}" data-get>Récupérer la copie en ligne</button><button type="button" class="more quiet" data-off>${sure ? "Oui, désactiver" : "Désactiver"}</button>` : '<button type="button" class="keep" data-on>Activer</button>'}
+      <h2>Copie sur l'iPhone</h2><p>${last ? `Dernière copie le ${moment(last)}.` : "Un fichier à ranger dans Fichiers ou iCloud Drive."}</p>
+      <button type="button" class="keep line" data-out>Enregistrer une copie</button><label class="more quiet">Relire une copie<input type="file" accept=".json,application/json"></label>
+      <p class="weight">${medias ? `Dans l'app : ${medias}. ` : ""}Les photos et vidéos ne sont dans aucune des deux sauvegardes : garde les originaux dans Photos.</p>`}
       <p class="wrong" role="alert">${message}</p>`;
     box.querySelector("input")?.addEventListener("change", async event => {
-      try { waiting = read(await event.target.files[0].text()); draw("Ton carnet actuel sera remplacé."); }
+      try { waiting = read(await event.target.files[0].text()); sha = null; draw(); }
       catch { waiting = null; draw("Ce fichier n'est pas une copie du carnet. Rien n'a changé."); }
     });
   };
+  const live = () => { if (!box.isConnected) removeEventListener("basejump-sauvegarde", live); else if (!waiting && !sure) draw(box.querySelector(".wrong").textContent); };
+  addEventListener("basejump-sauvegarde", live);
   box.addEventListener("click", async event => {
     const b = event.target.closest("button");
     if (!b) return;
-    if ("out" in b.dataset) {
+    if ("on" in b.dataset) askKey(host, () => draw());
+    else if ("off" in b.dataset) { if (sure) disconnect(); sure = !sure; draw(); }
+    else if ("no" in b.dataset) { waiting = null; draw(); }
+    else if ("get" in b.dataset) {
+      b.disabled = true;
+      const copy = await fetchCopy();
+      if (!box.isConnected) return;
+      if (copy.error) return draw(copy.error);
+      try { waiting = read(copy.text); sha = copy.sha; draw(); } catch { draw("La copie en ligne est illisible. Rien n'a changé."); }
+    } else if ("out" in b.dataset) {
       const name = `BASE carnet ${today()}.json`, file = new File([JSON.stringify({ app: "basejump", ...load() }, null, 1)], name, { type: "application/json" });
+      const done = message => { try { localStorage.setItem(LAST, new Date().toISOString()); } catch {} draw(message); };
       if (navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); draw("Copie prête."); } catch (error) { if (error.name !== "AbortError") draw("La copie n'a pas pu partir. Réessaie."); }
+        try { await navigator.share({ files: [file] }); done("Copie prête."); } catch (error) { if (error.name !== "AbortError") draw("La copie n'a pas pu partir. Réessaie."); }
       } else {
         const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 10000); draw("Copie téléchargée.");
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000); done("Copie téléchargée.");
       }
     } else if ("yes" in b.dataset) {
-      try { save(waiting); waiting = null; changed = true; draw("Carnet remplacé."); } catch { draw("Le téléphone n'a pas pu enregistrer. Rien n'a changé."); }
-    } else { end(); close?.(changed); }
+      try { save(waiting); } catch { return draw("Le téléphone n'a pas pu enregistrer. Rien n'a changé."); }
+      if (sha) adopted(sha);
+      waiting = sha = null; draw("Carnet remplacé.");
+    } else end();
   });
   draw();
+  allMedias().then(text => { if (text && box.isConnected) { medias = text; if (!waiting) draw(box.querySelector(".wrong").textContent); } }, () => {});
   box.querySelector(".back").focus({ preventScroll: true });
 }

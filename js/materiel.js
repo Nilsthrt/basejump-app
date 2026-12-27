@@ -3,7 +3,7 @@
 import { load, save } from "./store.js";
 import { views, miniArt } from "./dessins.js";
 import { stage } from "./trois.js";
-import { COLORS, safe, plain, day, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
+import { COLORS, safe, plain, day, arrow, pencil, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
 
 const NAME = { key: "name", name: "Nom", type: "text" };
 const OWN = [{ key: "bought", name: "Depuis le", title: "Tu l'as depuis le", type: "date" }, { key: "notes", name: "Notes", type: "long" }];
@@ -114,7 +114,8 @@ export function gearScreen(root) {
 }
 
 // `id` absent : nouveau matériel, gardé seulement après « Enregistrer ».
-function openItem(id, host, close, type) {
+// `direct` : ouvre tout de suite la liste à modifier, sans passer par sa page.
+function openItem(id, host, close, type, direct) {
   const fresh = !id;
   let item = fresh ? null : items().find(i => i.id === id), touched = false, sure = false, changed = false, view = 0, model, picked = null;
   const { box, end } = overlay(host, "item", "");
@@ -184,7 +185,7 @@ function openItem(id, host, close, type) {
     const left = all.filter(f => item[f.key] == null).length;
     const title = rig ? `<button type="button" data-key="${main}"${item[main] ? "" : ' class="void"'}><h1>${item[main] ? safe(item[main]) : `+ Nom ${part ? "du harnais" : "de la voile"}`}</h1></button>`
       : `<button type="button" data-key="${item.type === "pilot" ? "size" : "name"}"><h1>${safe(label(item) || TYPES[item.type].title)}</h1></button>${item.type === "pilot" ? "" : `<p class="soft">${TYPES[item.type].title}</p>`}`;
-    const sheet = pitches ? `<div class="pitches">${pitches.map(i => `<button type="button" data-pitch="${i.id}" aria-pressed="${i === shownPitch}"><b>${safe(label(i))}</b><i>${i === shownPitch ? "Modifier" : ""}</i><span>${times(used(i).length)}</span></button>`).join("")}</div>
+    const sheet = pitches ? `<div class="pitches">${pitches.map(i => `<div><button type="button" data-pitch="${i.id}" aria-pressed="${i === shownPitch}"><b>${safe(label(i))}${i === shownPitch && i.notes ? `<small>${safe(i.notes)}</small>` : ""}</b><span>${times(used(i).length)}</span></button>${i === shownPitch ? `<button type="button" class="pen" data-pen="${i.id}" aria-label="Modifier ${safe(label(i))}">${pencil}</button>` : ""}</div>`).join("")}</div>
       <button type="button" class="${pitches.length ? "more" : "keep"}" data-new>${pitches.length ? "Ajouter un pitch" : "Ajouter mon premier pitch"}</button>`
       : `${title}${fresh ? "" : `<div class="chiffres"><div><b>${jumps.length}</b><span>${jumps.length > 1 ? "Sauts" : "Saut"}</span></div>${last ? `<div><b>${day(last)}</b><span>Dernier saut</span></div>` : ""}</div>`}
       ${facts && `<div class="details">${facts}</div>`}
@@ -205,21 +206,22 @@ function openItem(id, host, close, type) {
     const b = event.target.closest("button");
     if (!b) return;
     if (b.dataset.view) { view = Number(b.dataset.view); draw(); }
-    else if (b.dataset.pitch) {
-      const open = b.getAttribute("aria-pressed") === "true";
-      picked = b.dataset.pitch;
-      open ? openItem(picked, host, () => { changed = true; draw(); }) : draw();
-    }
+    else if (b.dataset.pitch) { picked = b.dataset.pitch; draw(); }
+    else if (b.dataset.pen) { picked = b.dataset.pen; openItem(picked, host, () => { changed = true; draw(); }, null, true); }
     else if ("new" in b.dataset) openItem(null, host, () => { changed = true; draw(); }, "pilot");
     else if (b.dataset.pick) start(b.dataset.pick);
     else if (b.dataset.key) edit(fields().find(f => f.key === b.dataset.key), item, same(), host, change => draw(apply(change) ? "" : refused));
     else if ("fill" in b.dataset) guide(fill, tools);
-    else if ("modify" in b.dataset) modify(fields(), { ...tools, remove: fresh ? null : {
-      ask: "Supprimer ce matériel", sure: `Effacer ${safe(label(item))}, sans toucher aux sauts`, run: () => store(null) && (leave(), true) } });
+    else if ("modify" in b.dataset) change();
     else if ("save" in b.dataset) !label(item) ? draw(item.type === "pilot" ? "Entre sa taille." : "Donne-lui un nom.") : taken(item) ? draw(`${safe(label(item))} existe déjà.`) : store(item) ? leave() : draw(refused);
     else if (fresh && item && touched && !sure) { sure = true; draw("Pas encore enregistré. Touche encore Retour pour l'abandonner."); }
     else leave();
   });
+  function change(more) {
+    modify(fields(), { ...tools, ...more, remove: fresh ? null : {
+      ask: "Supprimer ce matériel", sure: `Effacer ${safe(label(item))}, sans toucher aux sauts`, run: () => store(null) && (leave(), true) } });
+  }
+  if (direct) return change({ title: () => safe(label(item)), done: leave });
   type ? start(type) : draw();
   if (!type) box.querySelector(".back").focus({ preventScroll: true });
 }

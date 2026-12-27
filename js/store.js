@@ -58,4 +58,5 @@ export function load() {
 
 export function save(data) {
   localStorage.setItem(KEY, JSON.stringify(data));
+  dispatchEvent(new Event("basejump-saved")); // la sauvegarde automatique écoute
 }

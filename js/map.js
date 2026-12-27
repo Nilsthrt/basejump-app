@@ -5,9 +5,10 @@ import { objects } from "./sections.js";
 import { hasFiche, openFiche } from "./fiche.js";
 import { mark } from "./curseurs.js";
 import { detailMap, inZone, DEEPEST } from "./detail.js";
-import { jumpedPlaces, pinPlace, openList } from "./messpots.js";
+import { jumpedPlaces, pinPlace, openSpot, spotOwner, about } from "./messpots.js";
+import { mountMedias } from "./medias.js";
 import { openJump } from "./saut.js";
-import { overlay, edit, safe, day, arrow } from "./champs.js";
+import { pencil, overlay, edit, safe, day, arrow } from "./champs.js";
 
 const CITIES = [["Chamonix", 45.92, 6.87], ["Genève", 46.2, 6.14], ["Interlaken", 46.69, 7.86], ["Zurich", 47.37, 8.54], ["Lyon", 45.76, 4.84], ["Grenoble", 45.19, 5.72], ["Gap", 44.56, 6.08], ["Marseille", 43.3, 5.37], ["Montpellier", 43.61, 3.88], ["Millau", 44.1, 3.08], ["Toulouse", 43.6, 1.44], ["Paris", 48.86, 2.35], ["Le Havre", 49.49, 0.11], ["Milan", 45.46, 9.19], ["Trente", 46.07, 11.12], ["Venise", 45.44, 12.33], ["Rome", 41.9, 12.5], ["Cagliari", 39.22, 9.12], ["Barcelone", 41.39, 2.17], ["Saragosse", 41.65, -0.89], ["Madrid", 40.42, -3.7], ["Alicante", 38.35, -0.48], ["Londres", 51.51, -0.13], ["Munich", 48.14, 11.58], ["Ljubljana", 46.06, 14.51], ["Oslo", 59.91, 10.75], ["Bergen", 60.39, 5.32], ["Stavanger", 58.97, 5.73], ["Ålesund", 62.47, 6.15], ["Narvik", 68.44, 17.43], ["Twin Falls", 42.56, -114.46], ["Salt Lake City", 40.76, -111.89], ["Moab", 38.57, -109.55], ["Denver", 39.74, -104.99], ["San Francisco", 37.77, -122.42], ["Washington", 38.91, -77.04], ["Mexico", 19.43, -99.13], ["Caracas", 10.48, -66.9], ["Le Cap", -33.92, 18.42], ["Dubaï", 25.2, 55.27], ["Moscou", 55.76, 37.62], ["Kuala Lumpur", 3.14, 101.69], ["Sibu", 2.29, 111.83], ["Guiyang", 26.65, 106.63], ["Shanghai", 31.23, 121.47], ["Osaka", 34.69, 135.5], ["Sydney", -33.87, 151.21]];
 const DEG = Math.PI / 180;
@@ -97,7 +98,7 @@ export function spotsMap(root) {
     : { key: "jour", land: "#ffb469", sea: "#ffd9a0", water: "#4f97b4", wood: "#7d8a3a", woodAlpha: 0.3, ice: "#fffaf0", ink: "#3a1230", edge: "#8a4a32", road: "#fff6e6", main: "#f4633a", shade: 0.8 };
   function refresh() {
     own = null;
-    if (only) { const found = jumpedPlaces(spots); lost = found.lost; own = found.list.map(q => q.lat == null ? q : { ...q, x: px(q.lon), y: py(q.lat) }); }
+    if (only) { const found = jumpedPlaces(); lost = found.lost; own = found.list.map(q => q.lat == null ? q : { ...q, x: px(q.lon), y: py(q.lat) }); }
     for (const b of which.children) b.setAttribute("aria-pressed", (b.dataset.which === "miens") === only);
   }
   const seen = () => (own ? own.filter(q => q.x != null && q !== placing && q.name !== placing?.name) : places).filter(q => !letter || q.letter === letter);
@@ -258,24 +259,24 @@ export function spotsMap(root) {
 
   function change(next) { try { localStorage.setItem("basejump:carte", next ? "miens" : "tous"); } catch {} only = next; placing = null; refresh(); show(null); const list = seen(); if (own && list.length) fly(around(list, 6000)); else request(); }
   which.addEventListener("click", event => { const b = event.target.closest("button"); if (b && (b.dataset.which === "miens") !== only) change(!only); });
-  const again = changed => { if (changed) { const name = chosen?.name; refresh(); show(own?.find(q => q.name === name && q.x != null) ?? null); request(); } };
+  const again = changed => { if (changed) { const name = chosen?.name; refresh(); show(own?.find(q => q.name === name) ?? null); request(); } };
 
-  // Mes spots : le résumé, puis ce qui reste à placer.
+  // Mes spots : la liste des noms, puis tout le reste en touchant un nom.
   function showOwn(q) {
     if (!q) {
-      const list = own.filter(s => !letter || s.letter === letter), here = list.filter(s => s.x != null), away = list.filter(s => s.x == null);
-      sheet.innerHTML = `${list.length ? `<p><b>${list.length} spot${list.length > 1 ? "s" : ""}</b>, ${sauts(total(list))}</p>` : "<p><b>Aucun spot à montrer</b></p>"}
-        ${lost ? `<p class="note">${sauts(lost)} sans lieu. Ouvre-${lost > 1 ? "les" : "le"} dans Sauts et touche « Ajouter des détails ».</p>` : ""}
-        ${away.slice(0, 2).map(s => `<button type="button" class="more put" data-put="${own.indexOf(s)}">Placer ${safe(s.name)} sur la carte</button>`).join("")}${away.length > 2 ? `<p class="note">Et ${away.length - 2} autre${away.length > 3 ? "s" : ""} à placer ensuite.</p>` : ""}
-        <button type="button" class="infos">Infos préremplies par spot</button>`;
-      sheet.querySelector(".infos").onclick = () => openList(page, () => again(true));
-      for (const b of sheet.querySelectorAll("[data-put]")) b.onclick = () => put(own[b.dataset.put]);
+      const rank = s => objects.findIndex(o => o.letter === s.letter), list = own.filter(s => !letter || s.letter === letter).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "fr"));
+      sheet.innerHTML = `${list.length ? `<div class="mine-list">${list.map(s => `<button type="button" data-spot="${own.indexOf(s)}"><b>${safe(s.name)}</b><span>${s.x == null ? "à placer" : letter ? "" : s.letter}</span></button>`).join("")}</div>` : `<p class="note">${letter ? "Aucun spot dans cette catégorie." : lost ? "Note le lieu de tes sauts dans Sauts pour les voir ici." : "Aucun spot pour l'instant."}</p>`}
+        <button type="button" class="infos">Ajouter un spot</button>`;
+      sheet.querySelector(".infos").onclick = () => openSpot(page, null, () => again(true));
+      for (const b of sheet.querySelectorAll("[data-spot]")) b.onclick = () => { const s = own[b.dataset.spot]; show(s); if (s.x != null) fly({ k: Math.max(view.k, 9000), x: s.x, y: s.y }); else request(); };
       return;
     }
-    const last = q.jumps.filter(j => j.date).map(j => j.date).sort().at(-1), full = q.site && hasFiche(q.site), kind = objects.find(o => o.letter === q.letter)?.title ?? "Autre";
-    sheet.innerHTML = `<button type="button" class="close" aria-label="Fermer">×</button><h2>${safe(q.name)}</h2><p>${kind}, ${sauts(q.jumps.length)}${last ? `, dernier le ${day(last)}` : ""}</p>
-      <p class="links"><button type="button" class="more">Voir mes sauts</button>${full ? '<button type="button" class="line">Voir la fiche</button>' : '<button type="button" class="line">Déplacer</button>'}</p>`;
-    sheet.querySelector(".more").onclick = () => jumpsAt(q);
+    const last = q.jumps.filter(j => j.date).map(j => j.date).sort().at(-1), full = q.site && hasFiche(q.site), kind = objects.find(o => o.letter === q.letter)?.title ?? "Autre", facts = q.presets?.length === 1 ? about(q.presets[0]) : "";
+    sheet.innerHTML = `<button type="button" class="pen" aria-label="Modifier ce spot">${pencil}</button><button type="button" class="close" aria-label="Fermer">×</button><h2>${safe(q.name)}</h2><p>${kind}, ${q.jumps.length ? sauts(q.jumps.length) : "aucun saut"}${last ? `, dernier le ${day(last)}` : ""}</p>${facts ? `<p class="note">${safe(facts)}</p>` : ""}
+      <p class="links">${q.jumps.length ? '<button type="button" class="more">Voir mes sauts</button>' : ""}${full ? '<button type="button" class="line">Voir la fiche</button>' : `<button type="button" class="line">${q.x == null ? "Placer" : "Déplacer"}</button>`}</p><div data-medias></div>`;
+    if (q.jumps.length) sheet.querySelector(".more").onclick = () => jumpsAt(q);
+    mountMedias(sheet.querySelector("[data-medias]"), spotOwner(q.name), page);
+    sheet.querySelector(".pen").onclick = () => openSpot(page, q, () => again(true));
     sheet.querySelector(".line").onclick = () => full ? openFiche(q.site, page) : put(q);
     sheet.querySelector(".close").onclick = () => { show(null); request(); };
   }
@@ -401,7 +402,7 @@ export function spotsMap(root) {
     if (!view && own && seen().length) view = settle(around(seen(), 6000));
     view = settle(view ?? { k: 0, x: px(12), y: py(38) });
     // La fiche peut recouvrir le spot choisi : on le ramène au milieu.
-    if (chosen) { const [sx, sy] = toScreen(chosen); if (sy > H - 40 || sy < 20 || sx < 20 || sx > W - 70 || flight) fly({ k: flight?.to.k ?? view.k, x: chosen.x, y: chosen.y }); }
+    if (chosen?.x != null) { const [sx, sy] = toScreen(chosen); if (sy > H - 40 || sy < 20 || sx < 20 || sx > W - 70 || flight) fly({ k: flight?.to.k ?? view.k, x: chosen.x, y: chosen.y }); }
     draw(performance.now());
   });
   refresh(); show(null);

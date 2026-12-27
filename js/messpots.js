@@ -3,12 +3,29 @@ import { kinds } from "./sections.js";
 import { load, save } from "./store.js";
 import { safe, plain, arrow, fr, refused, overlay, edit, guide, modify } from "./champs.js";
 import { FIELDS } from "./saut.js";
+import { spots as sites } from "./spots.js";
+import { mountMedias, moveMedias, dropMedias } from "./medias.js";
 
 // Le vent, l'ouverture, les amis, la date et la description restent propres à chaque saut.
 export const STAYS = ["object", "height", "time", "launch", "slider", "pitch", "gear", "extras", "suit", "landing"];
 const mine = () => load().spots ?? [];
 export const presetFor = place => mine().find(s => plain(s.place) === plain(place));
 export const spotOffers = () => mine().map(s => ({ name: s.place })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+
+// Le site connu d'où vient ce lieu : « Lauterbrunnen, Nose 1 » appartient à Lauterbrunnen.
+const siteOf = place => sites.find(s => plain(s.name) === plain(place)) ?? sites.find(s => plain(place).startsWith(`${plain(s.name)}, `));
+// Les photos d'un spot suivent son nom, et partent avec lui quand plus rien n'en parle.
+export const spotOwner = place => `spot:${plain(siteOf(place)?.name ?? place)}`;
+export function followPlace(from, to) {
+  if (!from) return;
+  const old = spotOwner(from), { jumps, spots = [] } = load();
+  if (to && spotOwner(to) === old || [...jumps, ...spots].some(j => j.place && spotOwner(j.place) === old)) return;
+  if (to) moveMedias(old, spotOwner(to));
+}
+function forgetPlace(place) {
+  const { jumps, spots = [] } = load();
+  if (![...jumps, ...spots].some(j => j.place && spotOwner(j.place) === spotOwner(place))) dropMedias(spotOwner(place));
+}
 
 export function rememberSpot(jump) {
   const data = load(), list = data.spots ??= [], old = list.find(s => plain(s.place) === plain(jump.place));
@@ -26,15 +43,21 @@ export function readSpots(list, tidy) {
   });
 }
 
-// Les lieux où Nils a sauté, avec leur place sur la carte : celle qu'il a choisie, sinon celle du site connu.
-export function jumpedPlaces(sites) {
+// Les spots de Nils : ceux où il a sauté et ceux qu'il a créés, avec leur place sur la carte : celle qu'il a choisie, sinon celle du site connu.
+export function jumpedPlaces() {
   const { jumps, pins = [] } = load(), out = new Map();
   for (const j of jumps) {
     if (!j.place) continue;
-    const site = sites.find(s => plain(s.name) === plain(j.place)) ?? sites.find(s => plain(j.place).startsWith(`${plain(s.name)}, `));
+    const site = siteOf(j.place);
     const name = site?.name ?? j.place, key = plain(name), pin = pins.find(p => plain(p.place) === key);
     const one = out.get(key) ?? { name, site, object: j.object, letter: kinds.find(k => k.id === j.object).letter, jumps: [], lat: pin?.lat ?? site?.lat, lon: pin?.lon ?? site?.lon };
     one.jumps.push(j); out.set(key, one);
+  }
+  // Un spot créé à l'avance est là aussi, même sans saut.
+  for (const s of mine()) {
+    const site = siteOf(s.place), name = site?.name ?? s.place, key = plain(name), pin = pins.find(p => plain(p.place) === key);
+    const one = out.get(key) ?? { name, site, object: s.object, letter: kinds.find(k => k.id === s.object).letter, jumps: [], lat: pin?.lat ?? site?.lat, lon: pin?.lon ?? site?.lon };
+    (one.presets ??= []).push(s); out.set(key, one);
   }
   for (const one of out.values()) one.jumps.sort((a, b) => a.number - b.number);
   return { list: [...out.values()], lost: jumps.filter(j => !j.place).length };
@@ -46,59 +69,53 @@ export function pinPlace(place, lat, lon) {
 }
 export const readPins = list => list.filter(p => typeof p?.place === "string" && Math.abs(p.lat) <= 85 && Math.abs(p.lon) <= 180).map(({ place, lat, lon }) => ({ place, lat, lon }));
 
-export function openList(host, close) {
-  const { box, end } = overlay(host, "spotlist", "");
-  const fields = ["place", "object", ...STAYS.slice(1)].map(k => FIELDS.find(f => f.key === k)).map(f => f.key === "place" ? { ...f, quick: undefined } : f);
-  const draw = () => {
-    const list = mine().sort((a, b) => a.place.localeCompare(b.place, "fr")), jumps = load().jumps;
-    box.innerHTML = `<div class="top"><button type="button" class="back">${arrow}Carte</button></div><button type="button" class="add" aria-label="Ajouter un spot">+</button><h1>Infos par spot</h1>
-      ${list.length ? `<div class="rows">${list.map(s => {
-        const n = jumps.filter(j => plain(j.place) === plain(s.place)).length;
-        return `<button type="button" data-spot="${s.id}"><b>${safe(s.place)}</b><span>${s.height ? `${fr(s.height)} m, ` : ""}${n ? `${n} saut${n > 1 ? "s" : ""}` : "aucun saut"}</span></button>`;
-      }).join("")}</div>` : `<p class="soft">Note une fois la hauteur, le type de saut, le pitch ou le posé d'un spot. Tes prochains sauts là-bas seront déjà remplis, tu n'auras qu'à confirmer.</p><button type="button" class="keep" data-new>Ajouter un spot</button>`}`;
-  };
-  function open(id) {
-    let spot = id ? mine().find(s => s.id === id) : { id: `spot-${Date.now().toString(36)}` };
-    const write = next => {
-      const data = load(), list = data.spots ??= [], at = list.findIndex(s => s.id === spot.id);
-      if (!next) list.splice(at, 1);
-      else {
-        // Renommé : les sauts faits là suivent.
-        if (at >= 0 && list[at].place !== next.place) for (const j of [...data.jumps, ...(data.pins ?? [])]) if (plain(j.place) === plain(list[at].place)) j.place = next.place;
-        if (at < 0) list.push(next); else list[at] = next;
-      }
-      try { save(data); return true; } catch { return false; }
-    };
-    const apply = change => {
-      // Ce lieu est déjà retenu : on ouvre celui qui existe plutôt que d'en faire deux.
-      const twin = change.place && mine().find(s => s.id !== spot.id && plain(s.place) === plain(change.place));
-      if (twin && !id) { spot = twin; id = twin.id; return true; }
-      if (twin) return true;
-      const next = { ...spot, ...change };
-      for (const k in next) if (next[k] === undefined) delete next[k];
-      if (!next.place) return true;
-      if (id && !write(next)) return false;
-      spot = next;
-      return true;
-    };
-    const tools = { item: () => spot, list: () => load().jumps, host, apply };
-    const review = () => modify(fields, { ...tools, done: draw, title: () => safe(spot.place), remove: { ask: "Oublier ce spot", sure: "Oublier ce spot, sans toucher aux sauts", run: () => write(null) && (draw(), true) } });
-    if (id) return review();
-    const finish = () => {
-      if (!spot.place) return draw();
-      if (!spot.object) return edit(fields[1], spot, [], host, change => { apply(change); finish(); });
-      if (!id) { if (!write(spot)) return draw(refused); id = spot.id; }
-      draw(); review();
-    };
-    guide(fields, { ...tools, done: finish, ready: () => Boolean(id) });
-  }
+const fields = () => ["place", "object", ...STAYS.slice(1)].map(k => FIELDS.find(f => f.key === k)).map(f => f.key === "place" ? { ...f, quick: undefined } : f);
+// Ce qui est retenu pour un spot, en une ligne.
+export const about = spot => ["height", "launch", "slider", "pitch", "landing"].filter(k => spot[k] != null).map(k => k === "height" ? `${fr(spot.height)} m` : k === "landing" ? `posé ${spot.landing}` : spot[k]).join(", ");
+
+// Les infos d'un spot : `q` vient de la carte. Sans `q`, un nouveau spot. `close` dit que quelque chose a pu changer.
+export function openSpot(host, q, close) {
+  const known = q?.presets ?? [];
+  if (known.length < 2) return editSpot(host, known[0]?.id, close, q && { place: q.name, object: q.object });
+  // Plusieurs exits retenus au même endroit : lequel ?
+  const { box, end } = overlay(host, "spotlist", `<div class="top"><button type="button" class="back">${arrow}Retour</button></div><h1>${safe(q.name)}</h1><div class="rows">${known.map(s => `<button type="button" data-spot="${s.id}"><b>${safe(s.place)}</b><span>${s.height ? `${fr(s.height)} m` : ""}</span></button>`).join("")}</div>`);
   box.addEventListener("click", event => {
     const b = event.target.closest("button");
-    if (!b) return;
-    if (b.dataset.spot) open(b.dataset.spot);
-    else if ("new" in b.dataset || b.classList.contains("add")) open();
-    else { end(); close?.(); }
+    if (b) { end(); if (b.dataset.spot) editSpot(host, b.dataset.spot, close); }
   });
-  draw();
-  box.querySelector(".back").focus({ preventScroll: true });
+}
+function editSpot(host, id, close, start) {
+  let spot = id ? mine().find(s => s.id === id) : { id: `spot-${Date.now().toString(36)}`, ...start };
+  const write = next => {
+    const data = load(), list = data.spots ??= [], at = list.findIndex(s => s.id === spot.id), before = list[at]?.place ?? start?.place;
+    if (!next) list.splice(at, 1);
+    else {
+      // Renommé : les sauts faits là suivent.
+      if (before && before !== next.place) for (const j of [...data.jumps, ...(data.pins ?? [])]) if (plain(j.place) === plain(before)) j.place = next.place;
+      if (at < 0) list.push(next); else list[at] = next;
+    }
+    try { save(data); if (next) followPlace(before, next.place); else forgetPlace(before); return true; } catch { return false; }
+  };
+  const apply = change => {
+    // Ce lieu est déjà retenu : on ouvre celui qui existe plutôt que d'en faire deux.
+    const twin = change.place && mine().find(s => s.id !== spot.id && plain(s.place) === plain(change.place));
+    if (twin && !id && !start) { spot = twin; id = twin.id; return true; }
+    if (twin) return true;
+    const next = { ...spot, ...change };
+    for (const k in next) if (next[k] === undefined) delete next[k];
+    if (!next.place) return true;
+    if ((id || start) && !write(next)) return false;
+    spot = next;
+    return true;
+  };
+  const tools = { item: () => spot, list: () => load().jumps, host, apply };
+  const review = () => modify(fields(), { ...tools, done: close, title: () => safe(spot.place), foot: el => mountMedias(el, spotOwner(spot.place), host), remove: !mine().some(s => s.id === spot.id) ? null : { ask: "Oublier ce spot", sure: load().jumps.some(j => j.place && spotOwner(j.place) === spotOwner(spot.place)) ? "Oublier ces infos, sans toucher aux sauts" : "Oublier ce spot et ses photos", run: () => write(null) && (close(), true) } });
+  if (id || start) return review();
+  const finish = () => {
+    if (!spot.place) return close();
+    if (!spot.object) return edit(fields()[1], spot, [], host, change => { apply(change); finish(); });
+    if (!id) { if (!write(spot)) return close(refused); id = spot.id; }
+    review();
+  };
+  guide(fields(), { ...tools, done: finish, ready: () => Boolean(id) });
 }
