@@ -59,7 +59,7 @@ function jumpList(section) {
   if (!jumps.length) return "";
   const count = `<p class="count">${jumps.length} saut${jumps.length > 1 ? "s" : ""}</p>`;
   const items = jumps.map(j => {
-    const about = [j.place && safe(j.place), j.date && day(j.date)].filter(Boolean).join(", ");
+    const about = j.place ? safe(j.place) : j.date && day(j.date);
     return `<li><button type="button" data-jump="${safe(j.id)}"><b>Saut ${j.number}</b>${isObject ? "" : `<span>${about || kinds.find(k => k.id === j.object).title}</span>`}</button></li>`;
   }).join("");
   return `${count}<ol class="list">${items}</ol>`;

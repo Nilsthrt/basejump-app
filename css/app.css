@@ -198,5 +198,5 @@ button.cell:active{background:var(--signal)}
 .quick button{min-height:46px;border-bottom:1px solid var(--ink);font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .quick button:active,.kinds button:active{background:var(--signal);color:var(--dark)}
 .cell[style="--w:1"]{padding-inline:4px}
-button.cell[style="--w:1"] b{display:block;font-size:14px;line-height:1.5;letter-spacing:-.03em;white-space:nowrap}
-@media (max-height:640px){.cell b{font-size:14px}}
+button.cell[style="--w:1"] b{display:block;font-size:13px;line-height:1.6;letter-spacing:-.05em;white-space:nowrap}
+@media (max-height:640px){.cell b{font-size:14px}button.cell[style="--w:1"] b{font-size:12px}}
