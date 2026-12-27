@@ -31,5 +31,12 @@ try { if (localStorage.getItem("basejump:mode") === "nuit") document.documentEle
 </main>
 <main id="page" class="page" hidden></main>
 <script type="module" src="./js/app.js"></script>
-</body>
+<script>
+const Q=new URLSearchParams(location.search);const N=["Essai"];
+localStorage["basejump:mode"]=Q.get("mode")||"jour";localStorage["basejump:carte"]="miens";
+localStorage["basejump:carnet"]=JSON.stringify({version:1,kit:4,jumps:[{id:"a",number:1,object:"earth",date:"2026-08-10",place:"Essai"}],items:[],spots:[],pins:[]});
+const W=ms=>new Promise(r=>setTimeout(r,ms)),T=async s=>{for(let i=0;i<80;i++){const e=document.querySelector(s);if(e)return e;await W(100)}};
+addEventListener("error",e=>document.title="ERR "+e.message);addEventListener("unhandledrejection",e=>document.title="REJ "+e.reason);
+(async()=>{(await T("#menu li:nth-child(2) button")).click();await T("[data-put]");await W(900);document.querySelector("[data-put]").click();(await T("[data-point]")).click();const f=await T("[name=a]");f.value=Q.get("p");f.dispatchEvent(new Event("input",{bubbles:true}));(await T(".edit [type=submit]")).click();await W(900);const n=+Q.get("z")||0;for(let i=0;i<Math.abs(n);i++){document.querySelector(`[data-zoom="${n<0?0.5:2}"]`).click();await W(650)}document.title="PRET"})();
+</script></body>
 </html>
