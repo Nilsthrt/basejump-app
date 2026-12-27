@@ -1,17 +1,67 @@
-// Le bonhomme : debout au point de saut, en chute quand on fait défiler, sous voile au dernier saut.
+// Le bonhomme des pages de lettres : debout au point de saut, en chute quand on fait défiler,
+// puis sous voile, et enfin posé en courant à côté du dernier saut.
 const poses = {
   stand: `<path d="M55 55 60 76 63 95H57" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M54 30 61 43 57 54" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="56" y="24" width="13" height="27" rx="5" fill="var(--suit)"/><path d="M51 30 53 52" fill="none" stroke="currentColor" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 55 46 76 49 95H43" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M49 30 43 44 45 57" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="12" r="10" fill="currentColor"/><path d="M38.5 11.5H47V16H39.5z" fill="var(--visor)"/>`,
   fall: `<path d="M8 8V-14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M30 -4V-42" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M53 4V-22" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M75 2V-52" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M98 6V-18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M40 32 48 17 38 7" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M72 36 88 32 99 15" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="43" y="17" width="27" height="13" rx="5" fill="var(--suit)" transform="rotate(6 56 24)"/><path d="M40 33Q56 42 72 36" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M72 37 87 46 103 34" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M39 35 29 49 14 44" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="27" r="10" fill="currentColor"/><path d="M14.800 27.500 22 31 24 26.500 15.500 23.500z" fill="var(--visor)"/>`,
-  wing: `<path d="M-77.8 57.3L-6 134" stroke="currentColor" stroke-width="1.6"/><path d="M-57.9 43.7L-6 134" stroke="currentColor" stroke-width="1.6"/><path d="M-35.7 34.4L-6 134" stroke="currentColor" stroke-width="1.6"/><path d="M-12.0 29.6L-6 134" stroke="currentColor" stroke-width="1.6"/><path d="M12.0 29.6L6 134" stroke="currentColor" stroke-width="1.6"/><path d="M35.7 34.4L6 134" stroke="currentColor" stroke-width="1.6"/><path d="M57.9 43.7L6 134" stroke="currentColor" stroke-width="1.6"/><path d="M77.8 57.3L6 134" stroke="currentColor" stroke-width="1.6"/><path d="M-77.8 57.3L-94.5 37.4Q-89.6 18.6 -70.3 20.9L-57.9 43.7Q-71.0 45.9 -77.8 57.3z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M-57.9 43.7L-70.3 20.9Q-61.8 3.5 -43.3 9.5L-35.7 34.4Q-48.9 33.9 -57.9 43.7z" fill="var(--suit)" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M-35.7 34.4L-43.3 9.5Q-31.5 -5.8 -14.6 3.7L-12.0 29.6Q-25.0 26.5 -35.7 34.4z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M-12.0 29.6L-14.6 3.7Q0.0 -9.0 14.6 3.7L12.0 29.6Q0.0 24.0 -12.0 29.6z" fill="var(--suit)" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M12.0 29.6L14.6 3.7Q31.5 -5.8 43.3 9.5L35.7 34.4Q25.0 26.5 12.0 29.6z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M35.7 34.4L43.3 9.5Q61.8 3.5 70.3 20.9L57.9 43.7Q48.9 33.9 35.7 34.4z" fill="var(--suit)" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M57.9 43.7L70.3 20.9Q89.6 18.6 94.5 37.4L77.8 57.3Q71.0 45.9 57.9 43.7z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>`,
-  body: `<path d="M-7 134-18 124-13 109" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 134 18 124 13 109" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-5 160-8 181-7 199" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 160 8 181 9 199" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="-10" y="127" width="20" height="35" rx="8" fill="currentColor"/><path d="M-6 130-5 150M6 130 5 150M-6 150H6" fill="none" stroke="var(--suit)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="0" cy="116" r="10" fill="currentColor"/><rect x="-6.500" y="113.500" width="13" height="5" rx="2.500" fill="var(--visor)"/>`,
+  sail: `<path d="M-7 134-18 124-13 109" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 134 18 124 13 109" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M-5 160-8 181-7 199" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 160 8 181 9 199" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="-10" y="127" width="20" height="35" rx="8" fill="currentColor"/><path d="M-6 130-5 150M6 130 5 150M-6 150H6" fill="none" stroke="var(--suit)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="0" cy="116" r="10" fill="currentColor"/><rect x="-6.500" y="113.500" width="13" height="5" rx="2.500" fill="var(--visor)"/>`,
 };
 
 const SIZE = 0.377;
-const TOP = 232; // haut du dessin dans ses propres unités
+const TOP = 232;       // haut du dessin dans ses propres unités
+const OPEN = 0.6;      // la voile s'ouvre
+const TOUCH = 0.985;   // il touche le sol
+const RUN = 70;        // distance courue
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const clamp = v => Math.min(1, Math.max(0, v));
+const smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
+const mix = (a, b, t) => a + (b - a) * t;
+const n1 = v => v.toFixed(1);
 
 const sway = (angle, seconds, x, y) => calm.matches ? "" :
   `<animateTransform attributeName="transform" type="rotate" values="${-angle} ${x} ${y};${angle} ${x} ${y};${-angle} ${x} ${y}" keyTimes="0;.5;1" calcMode="spline" keySplines=".4 0 .6 1;.4 0 .6 1" dur="${seconds}s" repeatCount="indefinite"/>`;
+
+// La voile : huit nervures, depuis les épaules (0,0). `down` va de 0 (en l'air) à 1 (au sol, derrière lui).
+const BUMPS = [13, 27, 17, 31, 20, 26, 13, 6];
+function ribs(down, ground) {
+  return BUMPS.map((bump, i) => {
+    const angle = (-40 + 80 * i / 7) * Math.PI / 180;
+    const air = r => [r * Math.sin(angle), 16 - r * Math.cos(angle)];
+    const t = smooth(down * 1.6 - (7 - i) * 0.085);
+    const x = 40 + i * 16, [tx, ty] = air(147), [bx, by] = air(121);
+    // Elle bascule en arc vers l'arrière au lieu de traverser le bonhomme.
+    const swing = Math.sin(Math.PI * t) * 34;
+    return { t, top: [mix(tx, x + 4, t) + swing, mix(ty, ground - bump, t)], low: [mix(bx, x, t) + swing, mix(by, ground, t)] };
+  });
+}
+function wing(down, ground) {
+  const r = ribs(down, ground);
+  const at = p => `${n1(p[0])} ${n1(p[1])}`;
+  const bend = (p, q, lift) => `Q${n1((p[0] + q[0]) / 2)} ${n1((p[1] + q[1]) / 2 - lift)} ${at(q)}`;
+  let out = `<path d="${r.map((q, i) => `M${at(q.low)}L${i < 4 ? -6 : 6} 0`).join("")}" fill="none" stroke="currentColor" stroke-width="1.6"/>`;
+  for (let i = 0; i < 7; i++) {
+    const p = r[i], q = r[i + 1], soft = 1 - (p.t + q.t) / 2;
+    out += `<path d="M${at(p.low)}L${at(p.top)}${bend(p.top, q.top, 5 + 7 * soft)}L${at(q.low)}${bend(q.low, p.low, 5 * soft)}z" fill="${i % 2 ? "var(--suit)" : "currentColor"}" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>`;
+  }
+  return out;
+}
+
+// La course, de profil vers la gauche. `stride` avance avec la distance, `effort` retombe à l'arrêt.
+function runner(stride, effort) {
+  const line = (points, width) => `<path d="M${points.map(p => p.map(n1).join(" ")).join("L")}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const step = ([x, y], length, angle) => [x - length * Math.sin(angle), y + length * Math.cos(angle)];
+  const leg = phase => {
+    const thigh = 0.85 * Math.sin(phase) * effort + 0.12, knee = step([53, 55], 21, thigh);
+    const foot = step(knee, 21, thigh - (0.25 + 1.1 * Math.max(0, Math.cos(phase))) * effort - 0.12);
+    return line([[53, 55], knee, foot, [foot[0] - 5, foot[1]]], 9.5);
+  };
+  const arm = phase => {
+    const upper = 0.9 * Math.sin(phase) * effort + 0.1, elbow = step([51, 31], 14, upper);
+    return line([[51, 31], elbow, step(elbow, 13, upper + 0.2 + 1.2 * effort)], 7);
+  };
+  return `<g transform="rotate(${n1(-9 * effort)} 53 95)">${arm(stride)}${leg(stride + Math.PI)}
+    <rect x="56" y="24" width="11" height="25" rx="5" fill="var(--suit)"/>${line([[51, 30], [53, 52]], 17)}${leg(stride)}${arm(stride + Math.PI)}
+    <circle cx="48" cy="12" r="10" fill="currentColor"/><path d="M38.5 11.5H47V16H39.5z" fill="var(--visor)"/></g>`;
+}
 
 // `scroller` absent : page sans saut, il reste debout.
 export function addJumper(art, spot, scroller) {
@@ -19,47 +69,85 @@ export function addJumper(art, spot, scroller) {
   root.setAttribute("class", "jumper");
   root.style.cssText = `color:${spot.body};--suit:${spot.suit};--visor:${spot.visor}`;
   // Chaque pose est centrée sur le buste, pour passer de l'une à l'autre sans saccade.
-  root.innerHTML = `<g data-pose="stand"><g transform="translate(-52 -55)">${poses.stand}</g></g>
-    <g data-pose="fall"><g>${sway(3, 2.4, 0, 0)}<g transform="translate(-58 -32)">${poses.fall}</g></g></g>
-    <g data-pose="sail"><g>${sway(3.5, 5, 0, -140)}<g transform="translate(0 -150)"><g class="wing">${poses.wing}</g>${poses.body}</g></g></g>`;
+  root.innerHTML = `<path class="floor" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0"/>
+    <g class="man">
+      <g data-pose="stand"><g transform="translate(-52 -55)">${poses.stand}</g></g>
+      <g data-pose="fall"><g>${sway(3, 2.4, 0, 0)}<g transform="translate(-58 -32)">${poses.fall}</g></g></g>
+      <g data-pose="sail"><g class="bank"><g>${sway(3.5, 5, 0, -140)}<g transform="translate(0 -16)"><g class="wing">${wing(0, 0)}</g></g><g transform="translate(0 -150)">${poses.sail}</g></g></g></g>
+      <g data-pose="run"><g transform="translate(1 -23)" class="drape"></g><g transform="translate(-52 -55)" class="legs"></g></g>
+    </g>`;
   art.append(root);
-  const pose = Object.fromEntries([...root.children].map(g => [g.dataset.pose, g]));
-  const wing = root.querySelector(".wing");
+  const $ = selector => root.querySelector(selector);
+  const man = $(".man"), floor = $(".floor"), bank = $(".bank"), sailWing = $(".wing"), drape = $(".drape"), legs = $(".legs");
+  const pose = Object.fromEntries([...man.children].map(g => [g.dataset.pose, g]));
   const flip = spot.right ? -1 : 1;
   const start = { x: spot.x, y: spot.y - 42 * SIZE };
-  let open = 0, target = 0, frame = 0, before = 0;
+  const last = scroller?.querySelector("li:last-child b");
+  const alone = scroller?.querySelectorAll("li").length === 1;
+  let opened = 0, landed = 0, frame = 0, before = 0;
 
   function draw(now) {
     frame = 0;
     const box = art.getBoundingClientRect();
     if (!box.width) return;
-    const scale = Math.max(box.width / 390, box.height / 612);
-    const end = Math.min(TOP + box.height / scale - 62, 716);
+    const passed = before ? Math.min(40, now - before) : 16;
+    before = 0;
     const range = scroller ? scroller.scrollHeight - scroller.clientHeight : 0;
-    const p = range > 0 ? Math.min(1, Math.max(0, scroller.scrollTop / range)) : 0;
+    const p = range > 0 ? clamp(scroller.scrollTop / range) : 0;
+    const keepGoing = () => { before = now; request(); };
 
-    const name = p < 0.015 ? "stand" : p > 0.95 ? "sail" : "fall";
+    // La course se joue seule une fois au sol, et se rembobine si on remonte.
+    const grounded = p >= TOUCH;
+    if (calm.matches) landed = grounded ? 1 : 0;
+    else if (grounded && landed < 1) { landed = Math.min(1, landed + passed / 1900); keepGoing(); }
+    else if (!grounded && landed > 0) { landed = Math.max(0, landed - passed / 450); keepGoing(); }
+
+    let x = start.x, y = start.y, name = "stand", lean = 0;
+    if (p >= 0.015) {
+      // Arrivée : à droite du dernier numéro, les pieds sur la ligne du texte.
+      const scale = Math.max(box.width / 390, box.height / 612), text = last.getBoundingClientRect();
+      // Un saut unique reste collé en bas de l'écran : il est déjà à sa place.
+      const toEnd = alone ? 0 : scroller.scrollTop - range;
+      const goal = { x: (text.right - box.left - box.width / 2) / scale + 195 + 21, feet: (text.bottom + toEnd - box.top) / scale + TOP - 6 };
+      const touch = { x: goal.x + RUN, y: goal.feet - 53 * SIZE };
+      const height = start.y + (touch.y - start.y) * 0.56;
+      if (landed > 0) {
+        name = "run";
+        const u = clamp(landed / 0.72), gone = 1 - (1 - u) ** 2;
+        x = touch.x - RUN * gone;
+        y = goal.feet - 45 * SIZE;
+        const down = clamp((landed - 0.08) / 0.8);
+        drape.innerHTML = wing(down, 68);
+        legs.innerHTML = runner(gone * 17, 1 - smooth((u - 0.6) / 0.4));
+        floor.setAttribute("d", `M${n1(goal.x - 9)} ${n1(goal.feet + 1.5)}H${n1(goal.x + 72)}`);
+      } else if (p < OPEN) {
+        name = "fall";
+        const f = p / OPEN, aside = clamp(f / 0.25);
+        x = mix(start.x, spot.lane, aside * (2 - aside)) + ((spot.end ?? spot.lane) - spot.lane) * clamp((f - 0.25) / 0.75);
+        y = mix(start.y, height, f);
+      } else {
+        name = "sail";
+        const g = (p - OPEN) / (TOUCH - OPEN);
+        x = mix(spot.end ?? spot.lane, touch.x, smooth(g));
+        y = mix(height, touch.y, g);
+        lean = 9 * Math.sin(Math.PI * clamp(g)) * Math.sign(x - touch.x || 1);
+      }
+    }
+    floor.setAttribute("opacity", n1(smooth(landed * 4)));
     for (const key in pose) pose[key].setAttribute("opacity", key === name ? 1 : 0);
-
-    // Il s'écarte du bord au début de la chute, puis descend au rythme du doigt.
-    const aside = Math.min(1, p / 0.22), ease = aside * (2 - aside);
-    const drift = spot.end === undefined ? 0 : (spot.end - spot.lane) * Math.max(0, (p - 0.22) / 0.78);
-    const x = start.x + (spot.lane - start.x) * ease + drift;
-    const y = start.y + (end - start.y) * p;
-    const turn = name === "sail" ? 1 : flip;
-    root.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${SIZE * turn} ${SIZE})`);
+    const turn = name === "stand" || name === "fall" ? flip : 1;
+    man.setAttribute("transform", `translate(${n1(x)} ${n1(y)}) scale(${SIZE * turn} ${SIZE})`);
+    bank.setAttribute("transform", `rotate(${n1(lean)} 0 -140)`);
+    // Devant une partie sombre du décor, il passe en clair.
+    if (spot.shade) root.style.color = name !== "stand" && x > spot.shade[0] && x < spot.shade[1] ? spot.visor : spot.body;
 
     // Ouverture douce de la voile.
-    target = name === "sail" ? 1 : 0;
-    if (!target) open = 0;
-    else if (calm.matches) open = 1;
-    else if (open < 1) {
-      open = Math.min(1, open + Math.min(40, before ? now - before : 16) / 550);
-      request();
-    }
-    before = open > 0 && open < 1 ? now : 0;
-    const e = 1 - (1 - open) ** 3;
-    wing.setAttribute("transform", `translate(0 134) scale(${(0.12 + 0.88 * e).toFixed(3)} ${(0.35 + 0.65 * e).toFixed(3)}) translate(0 -134)`);
+    if (name === "run") opened = 1;
+    else if (name !== "sail") opened = 0;
+    else if (calm.matches) opened = 1;
+    else if (opened < 1) { opened = Math.min(1, opened + passed / 550); keepGoing(); }
+    const e = 1 - (1 - opened) ** 3;
+    sailWing.setAttribute("transform", `scale(${(0.12 + 0.88 * e).toFixed(3)} ${(0.35 + 0.65 * e).toFixed(3)})`);
   }
   function request() { frame ||= requestAnimationFrame(draw); }
   scroller?.addEventListener("scroll", request, { passive: true });
