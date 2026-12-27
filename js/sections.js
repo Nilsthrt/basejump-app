@@ -12,3 +12,6 @@ export const objects = [
   { id: "span", letter: "S", title: "Span", empty: "Aucun saut pour l'instant." },
   { id: "earth", letter: "E", title: "Earth", empty: "Aucun saut pour l'instant." },
 ];
+
+// Catégories du carnet : les quatre lettres, plus tout le reste.
+export const kinds = [...objects, { id: "autre", letter: "Autre", title: "Autre" }];

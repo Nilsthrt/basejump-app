@@ -1,9 +1,10 @@
-import { sections, objects } from "./sections.js";
+import { sections, objects, kinds } from "./sections.js";
 import { scenes } from "./scenes.js";
 import { load } from "./store.js";
 import { addJumper } from "./jumper.js";
 import { spotsMap } from "./map.js";
 import { glass, searchScreen } from "./search.js";
+import { openJump, openBackup, safe, day } from "./saut.js";
 
 const search = { id: "recherche", title: "Rechercher", empty: "" };
 document.getElementById("glass").innerHTML = glass;
@@ -58,18 +59,20 @@ function jumpList(section) {
   if (!jumps.length) return "";
   const count = `<p class="count">${jumps.length} saut${jumps.length > 1 ? "s" : ""}</p>`;
   const items = jumps.map(j => {
-    const object = objects.find(o => o.id === j.object);
-    return `<li><b>Saut ${j.number}</b>${isObject ? "" : `<span>${object.title}</span>`}</li>`;
+    const about = [j.place && safe(j.place), j.date && day(j.date)].filter(Boolean).join(", ");
+    return `<li><button type="button" data-jump="${safe(j.id)}"><b>Saut ${j.number}</b>${isObject ? "" : `<span>${about || kinds.find(k => k.id === j.object).title}</span>`}</button></li>`;
   }).join("");
   return `${count}<ol class="list">${items}</ol>`;
 }
 
-function open(section) {
+function open(section, back = 0) {
+  const isObject = objects.includes(section), book = isObject || section.id === "sauts";
   const scene = scenes[section.id];
   const list = jumpList(section);
   paint(scene);
   page.classList.toggle("scene", Boolean(scene));
-  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button><h1>${section.title}</h1>${list || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
+  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button>${book ? '<button type="button" class="add" aria-label="Ajouter un saut">+</button>' : ""}<h1>${section.title}</h1>${list || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}${section.id === "sauts" ? '<button type="button" class="copy">Copie de sauvegarde</button>' : ""}`;
+  page.classList.toggle("book", section.id === "sauts");
   let startJumper;
   if (scene) {
     const items = page.querySelector(".list");
@@ -85,7 +88,20 @@ function open(section) {
   }
   home.hidden = true;
   page.hidden = false;
+  const strip = page.querySelector(".fall, .book > .list");
+  if (strip) strip.scrollTop = back;
   startJumper?.();
+  if (book) {
+    // Rien n'a changé : on garde la page telle quelle, bonhomme compris.
+    const again = changed => { if (changed) open(section, strip?.scrollTop ?? 0); };
+    page.querySelector(".add").onclick = () => openJump(null, page, { object: isObject ? section.id : undefined, close: again });
+    page.querySelector(".list")?.addEventListener("click", event => {
+      const id = event.target.closest("[data-jump]")?.dataset.jump;
+      if (id) openJump(id, page, { close: again });
+    });
+    const copy = page.querySelector(".copy");
+    if (copy) copy.onclick = () => openBackup(page, again);
+  }
   const fill = section === search ? searchScreen : section.id === "spots" ? spotsMap : null;
   if (fill) {
     const root = document.createElement("div");

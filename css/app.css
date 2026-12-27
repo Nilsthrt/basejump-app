@@ -149,3 +149,54 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .picker select{flex:1;min-width:0;height:100%;padding:0;border:0;border-radius:0;background:none;color:inherit;font:inherit;font-weight:700;-webkit-appearance:none;appearance:none;touch-action:manipulation}
 .picker option{color:#3a1230;background:#ffd9a0}
 .picker span{font-size:14px;pointer-events:none}
+
+/* Le carnet : lignes à toucher, ajout en haut à droite */
+.list li button{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;height:100%;min-height:inherit}
+.list li button b{flex:none}
+.list li button span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.list li button:active b{color:var(--signal)}
+.scene .list li button{width:auto}
+.page{position:relative}
+.add{position:absolute;z-index:1;right:16px;top:calc(env(safe-area-inset-top) + 6px);width:52px;height:52px;font-size:40px;font-weight:500;line-height:1;text-align:center}
+.add:active{color:var(--signal)}
+.book>.list{display:block;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.book>.list li{height:54px}
+.copy{flex:none;min-height:44px;margin-bottom:-12px;color:var(--soft);font-size:15px;text-align:center;text-decoration:underline;text-underline-offset:3px}
+.top{flex:none;display:flex;align-items:center;justify-content:space-between;min-height:48px}
+.top button{min-height:48px;font-weight:600}
+.drop{color:var(--soft)}
+.grid{flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(6,minmax(40px,62px)) minmax(64px,1fr);margin-top:6px;border:solid var(--ink);border-width:3px 2px 2px 3px}
+.cell{grid-column:span var(--w);min-width:0;overflow:hidden;display:flex;flex-direction:column;padding:4px 6px;border:solid var(--ink);border-width:0 1px 1px 0}
+.cell span{flex:none;color:var(--soft);font-size:11px;line-height:1.25;white-space:nowrap}
+.cell b{min-height:0;overflow:hidden;font-size:16px;line-height:1.15;letter-spacing:-.01em;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+button.cell:active{background:var(--signal)}
+.cell.total{padding-inline:5px;background:var(--hills)}
+.cell.total b{font-size:19px;font-weight:800}
+.cell.big b{display:block;margin-top:2px;font-weight:500;line-height:1.35;white-space:pre-wrap;letter-spacing:0}
+.wrong{flex:none;min-height:0;font-weight:700}
+.wrong:not(:empty){padding-top:10px}
+.keep{flex:none;display:block;width:100%;min-height:52px;margin-top:12px;padding:12px;border:2px solid var(--ink);background:var(--ink);color:var(--sky);font-size:18px;font-weight:700;text-align:center;touch-action:manipulation}
+.keep:active{background:var(--signal);color:var(--dark)}
+.keep.line{background:none;color:inherit}
+.keep input{position:absolute;opacity:0;width:1px;height:1px}
+.copie{gap:4px}
+.edit .top [type=submit]{min-width:64px;background:var(--ink);color:var(--sky);text-align:center}
+.edit h1{margin:10px 0 14px}
+.edit input,.edit textarea{width:100%;min-width:0;height:56px;padding:0;border:0;border-bottom:3px solid var(--ink);border-radius:0;outline:0;background:none;color:inherit;font:inherit;font-size:22px;color-scheme:inherit;user-select:text;-webkit-user-select:text;touch-action:manipulation;-webkit-appearance:none;appearance:none}
+.edit input::placeholder{color:var(--soft);opacity:.75}
+.edit textarea{height:30vh;padding:10px;border:2px solid var(--ink);font-size:18px;line-height:1.4;resize:none;touch-action:pan-y}
+.unit{display:flex;align-items:center;gap:10px}
+.unit span{flex:none;color:var(--soft)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.edit p{color:var(--soft);font-size:15px;padding-top:8px}
+.edit p.wrong{color:var(--ink);font-size:17px}
+.edit p.wrong:empty{padding:0}
+.kinds,.quick{display:grid;gap:8px}
+.kinds button{min-height:60px;padding:0 16px;border:2px solid var(--ink);font-size:22px;font-weight:700}
+.kinds button[aria-pressed=true]{background:var(--ink);color:var(--sky)}
+.quick{margin-top:14px;gap:0}
+.quick button{min-height:46px;border-bottom:1px solid var(--ink);font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.quick button:active,.kinds button:active{background:var(--signal);color:var(--dark)}
+.cell[style="--w:1"]{padding-inline:4px}
+button.cell[style="--w:1"] b{display:block;font-size:14px;line-height:1.5;letter-spacing:-.03em;white-space:nowrap}
+@media (max-height:640px){.cell b{font-size:14px}}
