@@ -113,6 +113,8 @@ export function edit(field, jump, jumps, host, done, guide) {
     }
     if (field.type === "size") {
       if (a && !num(a)) return refuse("Entre un nombre.");
+      const bad = field.check?.(a ? num(a) : undefined);
+      if (bad) return refuse(bad);
       return finish({ [field.key]: a ? num(a) : undefined });
     }
     if (field.type === "duration") {
@@ -129,7 +131,7 @@ export function edit(field, jump, jumps, host, done, guide) {
     const text = field.many ? a.split(",").map(t => t.trim()).filter(Boolean).join(", ") : a;
     const wrongText = field.check?.(text, jump);
     if (wrongText) return refuse(wrongText);
-    finish({ [field.key]: text || undefined });
+    finish({ [field.key]: (field.tidy ? field.tidy(text) : text) || undefined });
   });
   if (field.type !== "date") input?.focus({ preventScroll: true });
 }

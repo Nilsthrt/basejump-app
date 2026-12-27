@@ -1,7 +1,7 @@
 // Fiche d'un saut : les données du carnet papier, sous le décor de sa catégorie. Tout se modifie en le touchant.
 import { kinds } from "./sections.js";
 import { safe, day, today, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
-import { offers, readItems, about } from "./materiel.js";
+import { offers, readItems, about, asPitch } from "./materiel.js";
 import { load, save } from "./store.js";
 import { spots } from "./spots.js";
 import { details } from "./details.js";
@@ -32,10 +32,11 @@ const FIELDS = [
   { key: "wind", name: "Vent", zone: "chiffres", type: "wind", show: j => j.wind && `${wind(j.wind).replace(" km/h", "")}<small>km/h</small>` },
   { key: "launch", name: "Type de saut", zone: "details", type: "choice", of: ["PCA", "Static line", "Extracteur à la main", "Extracteur rangé"] },
   { key: "slider", name: "Glisseur", zone: "details", type: "choice", of: ["Glisseur haut", "Glisseur bas"], show: j => j.slider && safe(j.slider.replace("Glisseur ", "").replace(/^./, c => c.toUpperCase())) },
+  { key: "pitch", name: "Pitch", zone: "details", type: "text", hint: "Taille, par exemple 36", quick: () => offers("pilot"), tidy: asPitch },
   { key: "opening", name: "Ouverture", zone: "details", type: "text", quick: ["Axée", "Décalée à gauche", "Décalée à droite", "180°"], hint: "Axée" },
   { key: "landing", name: "Posé", zone: "details", type: "text", hint: "Lieu du posé" },
   { key: "gear", name: "Matériel", zone: "details", type: "text", hint: "#1", keep: true, quick: () => offers("rig"), show: j => safe([j.gear, about(j.gear)].filter(Boolean).join(" ")) },
-  { key: "extras", name: "Accessoires", zone: "details", type: "text", many: true, hint: "Snatch 36, casque…", keep: true, quick: () => offers("pilot", "other") },
+  { key: "extras", name: "Accessoires", zone: "details", type: "text", many: true, hint: "Casque, caméra…", keep: true, quick: () => offers("other") },
   { key: "suit", name: "Vêtement", zone: "details", type: "text", hint: "Tenue portée", keep: true, quick: () => offers("suit") },
   { key: "friends", name: "Amis", zone: "details", type: "text", many: true, hint: "Prénoms, avec des virgules" },
   { key: "notes", name: "Description", type: "long" },
@@ -136,7 +137,7 @@ export function openJump(id, host, { object, close } = {}) {
 }
 
 // Copie de sauvegarde : un fichier que l'on range où l'on veut, et que l'on peut relire.
-const TEXTS = ["place", "launch", "slider", "gear", "extras", "opening", "landing", "suit", "friends", "notes"];
+const TEXTS = ["place", "launch", "slider", "pitch", "gear", "extras", "opening", "landing", "suit", "friends", "notes"];
 function read(raw) {
   const data = JSON.parse(raw), ids = new Set(), numbers = new Set();
   if (data?.app !== "basejump" || !Array.isArray(data.jumps)) throw new Error();
@@ -153,7 +154,7 @@ function read(raw) {
     return out;
   });
   // Une copie d'avant la partie Matériel ne l'efface pas.
-  return { ...load(), version: 1, jumps, ...(Array.isArray(data.items) && { items: readItems(data.items) }) };
+  return { ...load(), version: 1, jumps, ...(Array.isArray(data.items) && { items: readItems(data.items), kit: Number.isInteger(data.kit) ? data.kit : 1 }) };
 }
 
 export function openBackup(host, close) {

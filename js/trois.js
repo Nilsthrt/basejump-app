@@ -177,6 +177,36 @@ function wear(b, item, worn) {
   b.block([0.03, 0.11, -0.55], [0.13, 0.1, 0.05], GREY);
 }
 
+// --- Le pitch : un dôme de tissu, un filet dessous, la poignée au sommet et la drisse qui pend.
+function pitch(item, day) {
+  const b = builder(), [one, two] = dress(item.colors?.length ? item.colors : ["bleu"]), size = min(52, max(26, item.size ?? 36)), N = 8;
+  const swell = a => 1 + 0.035 * abs(sin(N * a / 2));
+  const dome = (a, t) => { const r = 0.94 * sin(t * PI / 2) ** 0.82 * mix(1, swell(a), t), y = 0.6 * cos(t * PI / 2) ** 0.9; return [r * sin(a), y, r * cos(a)]; };
+  const net = (a, t) => { const r = 0.94 * swell(a) * (1 - t) ** 0.72 * (1 + 0.22 * t); return [r * sin(a), -0.86 * t, r * cos(a)]; };
+  const at = i => (i + 0.5) / N * 2 * PI, thread = day ? SEAM : "#ffd9a0";
+  // Sa taille est imprimée sur le fuseau de devant.
+  const c = document.createElement("canvas"), g = c.getContext("2d"), K = 1024, map = v => (v / 2.1 + 0.5) * K;
+  c.width = c.height = K;
+  for (let i = 0; i < N; i++) { g.fillStyle = i % 2 ? one : two; g.beginPath(); g.moveTo(K / 2, K / 2); for (let k = 0; k <= 8; k++) { const a = at(i - 1 + k / 8); g.lineTo(map(1.6 * sin(a)), map(1.6 * cos(a))); } g.fill(); }
+  if (item.size) {
+    const under = rgb(two), bright = under[0] * 0.3 + under[1] * 0.59 + under[2] * 0.11 > 0.6;
+    g.fillStyle = bright ? SEAM : WHITE; g.font = `800 ${item.size % 1 ? 105 : 150}px -apple-system,"Helvetica Neue",Arial,sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(item.size.toLocaleString("fr-FR"), K / 2, map(0.6));
+  }
+  for (let i = 0; i < N; i++) {
+    const A = u => at(i - 1 + u);
+    b.patch((u, v) => dome(A(u), 0.03 + 0.97 * v), 10, 14, i % 2 ? one : two, { edges: [1, 1, 0, 1], tex: p => [p[0] / 2.1 + 0.5, p[2] / 2.1 + 0.5] });
+    b.patch((u, v) => { const p = net(A(u), 0), q = net(A(u), 0.07); return p.map((k, n) => mix(k, q[n], v)); }, 10, 1, SEAM, { edges: [0, 0, 0, 0] });
+    b.strap([0, 0.25, 0.5, 0.75, 0.97].map(t => net(A(0), t)), () => [cos(A(0)), 0, -sin(A(0))], () => 0.045, [[1, i % 2 ? WHITE : GREY]]);
+    for (let k = 0; k < 5; k++) for (let t = 0; t < 8; t++) if (k) b.line(net(A(k / 5), 0.07 + t * 0.116), net(A(k / 5), 0.07 + (t + 1) * 0.116));
+    for (let t = 1; t < 8; t++) for (let k = 0; k < 4; k++) b.line(net(A(k / 4), 0.07 + t * 0.116), net(A((k + 1) / 4), 0.07 + t * 0.116));
+  }
+  b.limb([-0.1, 0.665, 0], [0.1, 0.665, 0], 0.055, 0.055, WHITE);
+  b.limb([0, -0.84, 0], [0, -0.9, 0], 0.05, 0.05, GREY);
+  b.strap([[0, -0.9, 0], [0.03, -1.05, 0.02], [0.12, -1.22, 0.06], [-0.05, -1.4, 0], [-0.13, -1.58, -0.06], [0.03, -1.76, 0]], t => unit([cos(t * 5), 0, sin(t * 5)]), () => 0.085, [[1, WHITE]]);
+  // Un grand pitch se voit plus grand qu'un petit.
+  return b.done({ middle: [0, -0.42, 0], size: 1.5 * (42 / size) ** 0.55, edge: SEAM, thread, image: c, turn: [0.12, 0.62] });
+}
+
 // --- Afficher
 const VERT = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 uv; layout(location=3) in vec4 e; layout(location=4) in vec3 a; layout(location=5) in vec3 b; layout(location=6) in vec2 t;
@@ -227,10 +257,10 @@ export function stage(label) {
   const rest = () => { spin = times(aboutX(model.turn[1]), aboutY(model.turn[0])); zoom = 1; speed = [0, 0]; };
 
   function show(kind, item) {
-    const day = document.documentElement.dataset.mode !== "nuit", next = JSON.stringify([kind, item.art, item.colors, day]);
+    const day = document.documentElement.dataset.mode !== "nuit", next = JSON.stringify([kind, item.art, item.colors, day, kind === "pitch" && item.size]);
     if (next === key) return request();
     const same = key && JSON.parse(key)[0] === kind;
-    key = next; model = kind === "voile" ? canopy(item, day) : harness(item, day);
+    key = next; model = { voile: canopy, harnais: harness, pitch }[kind](item, day);
     for (const b of buffers.splice(0)) gl.deleteBuffer(b);
     gl.bindVertexArray(bodyVao); buffer(gl.ARRAY_BUFFER, new Float32Array(model.verts)); layout([3, 3, 2, 4, 3, 3, 2], 20); buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(model.index));
     const quads = model.lines.flatMap(([p, q]) => [[p, q, 1], [p, q, -1], [q, p, 1], [p, q, 1], [q, p, 1], [q, p, -1]].flat(2));
