@@ -1,5 +1,6 @@
 // Fiches précises, rangées par nom de spot (voir js/spots.js).
 // exits : name, wall = paroi en mètres (avant le premier relief), time = secondes de chute, land = mètres jusqu'au posé, warn = danger propre à ce départ.
+// from et url : la source, affichée en petit ; sans url, celle de js/spots.js.
 // On n'écrit que ce qu'une source donne ; un champ absent s'affiche « Non renseigné ».
 const SBA = "Swiss BASE Association, décembre 2026";
 const TOPO = "BASE Topo, décembre 2026";
@@ -34,6 +35,7 @@ export const details = {
     from: SBA,
   },
   "Dent de Crolles": {
+    url: "https://www.base-jump.org/topo/index.php?title=Dent_de_Crolles_(Impulsator)",
     exits: [{ name: "Impulsator", wall: 350, land: 1800 }],
     dangers: ["Grande vire environ 60 m sous le sommet.", "Parapentes nombreux, surtout de 11 h à 16 h.", "En lisse, la trajectoire se referme à gauche à hauteur d'ouverture.", "Réservé aux sauteurs expérimentés."],
     walk: "1 h", start: "Du sommet, sans matériel. Un point d'ancrage en place.",
@@ -42,6 +44,7 @@ export const details = {
     from: TOPO,
   },
   "Cirque de Bournillon": {
+    url: "https://www.base-jump.org/topo/index.php?title=Bournillon",
     exits: [{ name: "Bournillon", wall: 400, land: 700 }],
     dangers: ["Lignes électriques près du posé."],
     walk: "10 min", start: "Départ en courant. Terrain privé : les propriétaires acceptent les sauteurs qui respectent le lieu.",
@@ -50,6 +53,7 @@ export const details = {
     from: TOPO,
   },
   "Saint-Eynard": {
+    url: "https://www.base-jump.org/topo/index.php?title=Saint_Eynard",
     exits: [{ name: "Saint-Eynard", wall: 145, land: 1000 }],
     dangers: ["Départ très bas en wingsuit : aucun droit à l'erreur, réservé aux confirmés.", "Forêt très plate juste après la paroi."],
     walk: "1 min", start: "Près du fort, où l'on se gare.",
@@ -88,6 +92,7 @@ export const details = {
     from: "Garda Trentino, AFP et L'Adige, décembre 2026",
   },
   "Perrine Bridge": {
+    url: "https://visitsouthidaho.com/adventure/base-jumping/",
     exits: [{ name: "Perrine Bridge", wall: 148, land: 148 }],
     dangers: ["Environ 3 s de chute avant d'ouvrir : très peu de marge."],
     walk: "Parking au bout sud du pont", start: "La plupart des sauts se font côté est.",
@@ -96,6 +101,7 @@ export const details = {
     from: "Visit Southern Idaho et presse, décembre 2026",
   },
   "Kjerag": {
+    url: "https://theculturetrip.com/europe/norway/articles/adrenaline-junkies-jump-off-the-iconic-kjerag-norway",
     exits: [{ name: "Kjerag", wall: 984 }],
     dangers: ["Vent et vagues : le bateau peut ne pas sortir."],
     walk: "Bus du club depuis Lysebotn, puis marche", start: "Saison de juin à septembre. La route ferme en octobre ou novembre.",

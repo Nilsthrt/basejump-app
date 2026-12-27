@@ -53,6 +53,8 @@ async function loadWorld() {
 }
 
 const places = spots.map(s => ({ ...s, x: px(s.lon), y: py(s.lat) }));
+const NAMES = { "base-jump.org": "BASE Topo", "swissbaseassociation.org": "Swiss BASE Association" };
+const origin = url => { const host = new URL(url).hostname.replace(/^www\./, ""); return NAMES[host] ?? host; };
 const badge = (status, letter = "") => `<svg class="badge" viewBox="-12 -12 24 24" aria-hidden="true"><g class="pin ${status}"><circle r="10"/>${letter ? `<text y="4.5" text-anchor="middle">${letter}</text>` : ""}${status === "no" ? '<path d="M-7 7 7-7"/>' : ""}</g></svg>`;
 
 export function spotsMap(root) {
@@ -184,7 +186,7 @@ export function spotsMap(root) {
         <h2>${place.name}</h2><p>${place.country}, ${objects.find(o => o.letter === place.letter).title}${place.height ? `, ${place.height.toLocaleString("fr-FR")} m` : ""}</p>
         <p class="status">${badge(place.status)}<b>${statuses[place.status]}</b></p>${place.note && !full ? `<p class="note">${place.note}</p>` : ""}
         <p class="links">${full ? '<button type="button" class="more">Voir la fiche</button>' : `<a href="${maps}" target="_blank" rel="noopener">Vue satellite</a>`}</p>
-        ${full ? "" : `<p class="warn">Fiche à compléter, position approchée. Vérifie les règles avec l'association locale avant de sauter.</p>`}`;
+        ${full ? "" : `<p class="warn">Fiche à compléter, position approchée. Vérifie les règles avec l'association locale avant de sauter.</p><p class="source"><a href="${place.source}" target="_blank" rel="noopener">Source : ${origin(place.source)}</a></p>`}`;
       if (full) sheet.querySelector(".more").onclick = () => openFiche(place, root.closest(".page"), () => sheet.querySelector(".more")?.focus({ preventScroll: true }));
       sheet.querySelector(".close").onclick = () => { show(null); request(); };
     }

@@ -41,7 +41,7 @@ export function openFiche(place, host, close) {
     ${d.exits.length > 1 ? `<div class="exits" role="group" aria-label="Départ">${d.exits.map((e, i) => `<button type="button" data-exit="${i}">${e.name}</button>`).join("")}</div>` : ""}
     <div class="drawing"></div>
     <div class="tabs" role="group" aria-label="Volet">${[["saut", "Le saut"], ["acces", "Accès"], ["regles", "Règles"]].map(([id, t]) => `<button type="button" data-tab="${id}">${t}</button>`).join("")}</div>
-    <div class="panel"></div>`;
+    <div class="panel"></div><p class="source"><a href="${d.url ?? place.source}" target="_blank" rel="noopener">Source : ${d.from}</a></p>`;
   const row = (name, html) => `<div><h2>${name}</h2>${html}</div>`;
   const draw = () => {
     page.querySelector(".drawing").innerHTML = profile(place, exit, highest);
@@ -53,7 +53,7 @@ export function openFiche(place, host, close) {
       ? (d.exits.length > 1 || exit.name === place.name ? "" : row("Départ", `<p>${exit.name}</p>`)) + row("Dangers", (exit.warn ? `<p class="alert">${nb(exit.warn)}</p>` : "") + list(d.dangers))
       : tab === "acces"
       ? row("Montée", d.walk ? `<p>${d.walk}</p>` : none) + row("Départ", d.start ? `<p>${nb(d.start)}</p>` : none) + row("Posé", d.landing ? `<p>${d.landing}</p>` : none) + `<a href="${maps}" target="_blank" rel="noopener">Vue satellite</a>`
-      : row("Règles", list([exit.rule && `<b>${exit.name}</b> : ${exit.rule}`, ...(d.rules ?? [])].filter(Boolean))) + `<p class="from">${d.from}. Les règles changent : vérifie sur place avant de sauter.</p>`;
+      : row("Règles", list([exit.rule && `<b>${exit.name}</b> : ${exit.rule}`, ...(d.rules ?? [])].filter(Boolean))) + `<p class="from">Les règles changent : vérifie sur place avant de sauter.</p>`;
     panel.scrollTop = 0;
   };
   page.addEventListener("click", event => {
