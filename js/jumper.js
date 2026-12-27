@@ -263,7 +263,10 @@ export function addJumper(art, spot, scroller) {
     before = 0;
     const keepGoing = () => { before = now; request(); };
     const range = scroller ? scroller.scrollHeight - scroller.clientHeight : 0;
-    const goalP = range > 0 ? clamp(scroller.scrollTop / range) : 0;
+    // Il reste en chute libre jusqu'aux derniers sauts, quel que soit leur nombre : l'ouverture, le vol
+    // et le posé occupent toujours la même distance, tout en bas de la liste.
+    const scrolled = scroller ? Math.min(range, Math.max(0, scroller.scrollTop)) : 0, final = Math.min(range / 2, 300);
+    const goalP = range <= 0 ? 0 : scrolled <= range - final ? OPEN * scrolled / (range - final) : mix(OPEN, 1, 1 - (range - scrolled) / final);
     const scale = Math.max(box.width / 390, box.height / 612);
     const edge = box.width / 2 / scale, leftEdge = 195 - edge, rightEdge = 195 + edge, bottom = TOP + box.height / scale;
 
