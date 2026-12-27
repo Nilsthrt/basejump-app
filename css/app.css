@@ -33,9 +33,6 @@ ol{margin:0;padding:0;list-style:none}
 .scene .list{justify-content:start;position:relative;z-index:1;flex:none;height:0;grid-auto-rows:clamp(37px,5.6vh,48px);row-gap:clamp(6px,1.4vh,12px)}
 .scene .list li{padding:0;border:0}
 .scene .list b{font-size:clamp(25px,3.5vh,30px);letter-spacing:-.02em;white-space:nowrap}
-/* Même texte, à la couleur du ciel, visible seulement devant les parties sombres du décor */
-.over{position:absolute;z-index:2;left:0;right:0;top:calc(env(safe-area-inset-top) + 170.6px);bottom:0;padding:0 24px;pointer-events:none;color:var(--sky);-webkit-mask:var(--shape) top center/cover no-repeat;mask:var(--shape) top center/cover no-repeat}
-.scene .over .list{top:-12px}
 /* Position fixe : le nombre de sauts ne déplace jamais le décor */
 .art{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 170.6px);width:100%;height:calc(100% - env(safe-area-inset-top) - 170.6px)}
 .back{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:48px;margin-left:-4px;font-weight:600}

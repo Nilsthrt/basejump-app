@@ -58,13 +58,6 @@ function jumpList(section) {
   return `${count}<ol class="list">${items}</ol>`;
 }
 
-// Pochoir : les parties du dessin qui ont la couleur du texte, où il serait invisible.
-function shape(scene) {
-  const parts = (scene.art.match(/<(?:path|rect|circle)[^>]*>/g) ?? []).filter(tag => tag.includes(scene.ink));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 232 390 612" width="390" height="612">${parts.join("")}</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-}
-
 function open(section) {
   const scene = scenes[section.id];
   const list = jumpList(section);
@@ -72,14 +65,6 @@ function open(section) {
   page.classList.toggle("scene", Boolean(scene));
   page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button><h1>${section.title}</h1>${list || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
   if (scene?.jumps && list) page.querySelector(".list").style.color = scene.jumps;
-  else if (scene && list) {
-    const over = document.createElement("div");
-    over.className = "over";
-    over.ariaHidden = "true";
-    over.append(page.querySelector(".list").cloneNode(true));
-    over.style.setProperty("--shape", shape(scene));
-    page.append(over);
-  }
   home.hidden = true;
   page.hidden = false;
   page.querySelector(".back").onclick = () => {
