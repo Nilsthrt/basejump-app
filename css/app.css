@@ -179,7 +179,7 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .head>button+button{flex:none;min-height:36px;color:var(--soft)}
 .spot{flex:none;min-height:36px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:20px;font-weight:600;letter-spacing:-.01em}
 .chiffres{flex:none;display:flex;gap:30px;margin-top:clamp(8px,2.2vh,20px)}
-.details{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:clamp(2px,1vh,10px) 20px;margin-top:clamp(6px,2vh,18px)}
+.details{flex:none;display:grid;grid-template-columns:1.3fr 1fr;gap:clamp(2px,1vh,10px) 20px;margin-top:clamp(6px,2vh,18px)}
 .chiffres button,.details button{display:flex;flex-direction:column;min-height:44px}
 .chiffres span,.details span{order:-1;color:var(--soft);font-size:13px;line-height:1.3}
 .chiffres b{font-size:30px;line-height:1.1;letter-spacing:-.03em;white-space:nowrap}

@@ -36,6 +36,8 @@ const FIELDS = [
   { key: "height", name: "Hauteur", zone: "chiffres", type: "metres", show: j => j.height && `${fr(j.height)}<small>m</small>` },
   { key: "time", name: "Chute", title: "Temps de chute", zone: "chiffres", type: "duration", show: j => j.time != null && duration(j.time).replace(/ (min|s)/g, "<small>$1</small>") },
   { key: "wind", name: "Vent", zone: "chiffres", type: "wind", show: j => j.wind && `${wind(j.wind).replace(" km/h", "")}<small>km/h</small>` },
+  { key: "launch", name: "Type de saut", zone: "details", type: "choice", of: ["PCA", "Static line", "Extracteur à la main", "Extracteur rangé"] },
+  { key: "slider", name: "Glisseur", zone: "details", type: "choice", of: ["Glisseur haut", "Glisseur bas"], show: j => j.slider && safe(j.slider.replace("Glisseur ", "").replace(/^./, c => c.toUpperCase())) },
   { key: "opening", name: "Ouverture", zone: "details", type: "text", quick: ["Axée", "Décalée à gauche", "Décalée à droite", "180°"], hint: "Axée" },
   { key: "landing", name: "Posé", zone: "details", type: "text", hint: "Lieu du posé" },
   { key: "gear", name: "Matériel", zone: "details", type: "text", hint: "#1", keep: true },
@@ -69,6 +71,7 @@ function edit(field, jump, jumps, host, done, guide) {
     metres: () => `<label class="unit"><input name="a" type="text" inputmode="decimal" value="${value ?? ""}"><span>mètres</span></label><p>La paroi, avant le premier relief.</p>`,
     date: () => `<input name="a" type="date" value="${value ?? ""}">`,
     kind: () => `<div class="kinds">${kinds.map(k => `<button type="button" data-kind="${k.id}" aria-pressed="${k.id === value}">${k.title}</button>`).join("")}</div>`,
+    choice: () => `<div class="kinds">${field.of.map(o => `<button type="button" data-choice="${o}" aria-pressed="${o === value}">${o}</button>`).join("")}</div>`,
     duration: () => `<div class="pair"><label class="unit"><input name="a" type="text" inputmode="numeric" value="${value == null ? "" : Math.floor(value / 60) || ""}"><span>min</span></label><label class="unit"><input name="b" type="text" inputmode="decimal" value="${value == null ? "" : fr(Math.round((value % 60) * 10) / 10)}"><span>s</span></label></div>`,
     wind: () => `<div class="pair"><label class="unit"><span>de</span><input name="a" type="text" inputmode="decimal" value="${value?.[0] ?? ""}"></label><label class="unit"><span>à</span><input name="b" type="text" inputmode="decimal" value="${value?.[1] ?? ""}"><span>km/h</span></label></div>`,
     long: () => `<textarea name="a" maxlength="2000">${safe(value ?? "")}</textarea>`,
@@ -104,6 +107,8 @@ function edit(field, jump, jumps, host, done, guide) {
     if ("cancel" in b.dataset) end();
     else if ("stop" in b.dataset) { stop = true; form.requestSubmit(); }
     else if (b.dataset.kind) finish({ object: b.dataset.kind });
+    // Toucher le choix déjà fait l'enlève.
+    else if (b.dataset.choice) finish({ [field.key]: b.dataset.choice === value ? undefined : b.dataset.choice });
     else if (b.dataset.offer) {
       const offer = offers[b.dataset.offer];
       if (field.type === "place") {
@@ -117,6 +122,7 @@ function edit(field, jump, jumps, host, done, guide) {
   });
   form.addEventListener("submit", event => {
     event.preventDefault();
+    if (!input) return finish({});
     const a = input.value.trim(), b = form.elements.b?.value.trim() ?? "";
     const refuse = text => { stop = false; wrong.textContent = text; };
     if (field.type === "number") {
@@ -142,7 +148,7 @@ function edit(field, jump, jumps, host, done, guide) {
     const text = field.many ? a.split(",").map(t => t.trim()).filter(Boolean).join(", ") : a;
     finish({ [field.key]: text || undefined });
   });
-  if (field.type !== "date" && field.type !== "kind") input.focus({ preventScroll: true });
+  if (field.type !== "date") input?.focus({ preventScroll: true });
 }
 
 const decor = scene => `<svg class="decor" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>`;
@@ -268,7 +274,7 @@ export function openJump(id, host, { object, close } = {}) {
 }
 
 // Copie de sauvegarde : un fichier que l'on range où l'on veut, et que l'on peut relire.
-const TEXTS = ["place", "gear", "extras", "opening", "landing", "suit", "friends", "notes"];
+const TEXTS = ["place", "launch", "slider", "gear", "extras", "opening", "landing", "suit", "friends", "notes"];
 function read(raw) {
   const data = JSON.parse(raw), ids = new Set(), numbers = new Set();
   if (data?.app !== "basejump" || !Array.isArray(data.jumps)) throw new Error();
