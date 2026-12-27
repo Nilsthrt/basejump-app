@@ -240,6 +240,7 @@ export function spotsMap(root) {
     frame ||= requestAnimationFrame(draw);
   }
   function fly(to) {
+    if (!view || !W) return; // la carte n'est pas encore mesurée
     glide = null; to = settle({ ...to });
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) view = to;
     else flight = { from: { ...view }, to, start: performance.now() };
