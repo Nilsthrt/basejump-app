@@ -8,7 +8,7 @@ import { FIELDS } from "./saut.js";
 export const STAYS = ["object", "height", "time", "launch", "slider", "pitch", "gear", "extras", "suit", "landing"];
 const mine = () => load().spots ?? [];
 export const presetFor = place => mine().find(s => plain(s.place) === plain(place));
-export const spotOffers = () => mine().map(s => ({ name: s.place, about: "prérempli" })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+export const spotOffers = () => mine().map(s => ({ name: s.place })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
 
 export function rememberSpot(jump) {
   const data = load(), list = data.spots ??= [], old = list.find(s => plain(s.place) === plain(jump.place));
