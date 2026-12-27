@@ -1,6 +1,7 @@
 import { sections, objects } from "./sections.js";
 import { scenes } from "./scenes.js";
 import { load } from "./store.js";
+import { addJumper } from "./jumper.js";
 import { glass, searchScreen } from "./search.js";
 
 const search = { id: "recherche", title: "Rechercher", empty: "" };
@@ -68,9 +69,22 @@ function open(section) {
   paint(scene);
   page.classList.toggle("scene", Boolean(scene));
   page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Accueil</button><h1>${section.title}</h1>${list || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
-  if (scene?.jumps && list) page.querySelector(".list").style.color = scene.jumps;
+  let startJumper;
+  if (scene) {
+    const items = page.querySelector(".list");
+    let scroller = null;
+    if (items) {
+      items.style.color = scene.jumps ?? "";
+      scroller = document.createElement("div");
+      scroller.className = "fall";
+      items.replaceWith(scroller);
+      scroller.append(items);
+    }
+    startJumper = () => addJumper(page.querySelector(".art"), scene.jumper, scroller);
+  }
   home.hidden = true;
   page.hidden = false;
+  startJumper?.();
   if (section === search) {
     const root = document.createElement("div");
     root.className = "finder";

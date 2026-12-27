@@ -29,9 +29,13 @@ ol{margin:0;padding:0;list-style:none}
 .list li{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--ink)}
 .list b{font-size:20px;letter-spacing:-.01em}
 .list span{color:var(--soft)}
-/* Sur une lettre, les sauts sont posés par-dessus le décor */
-.scene .list{justify-content:start;position:relative;z-index:1;flex:none;height:0;grid-auto-rows:clamp(37px,5.6vh,48px);row-gap:clamp(6px,1.4vh,12px)}
-.scene .list li{padding:0;border:0}
+/* Sur une lettre, les sauts défilent par-dessus le décor, qui reste fixe */
+.fall{position:absolute;z-index:1;left:0;right:0;top:calc(env(safe-area-inset-top) + 152px);bottom:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 14px);mask:linear-gradient(transparent,#000 14px)}
+.fall::-webkit-scrollbar{display:none}
+/* Toujours plus haut que l'écran, pour laisser la place à la chute */
+.scene .list{display:flex;flex-direction:column;justify-content:space-between;gap:16px;min-height:calc(100% + 300px);padding:8px 24px calc(env(safe-area-inset-bottom) + 28px)}
+.scene .list li{flex:none;padding:0;border:0;min-height:44px}
+.scene .list li:only-child{position:sticky;top:8px}
 .scene .list b{font-size:clamp(25px,3.5vh,30px);letter-spacing:-.02em;white-space:nowrap}
 /* Position fixe : le nombre de sauts ne déplace jamais le décor */
 .art{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 170.6px);width:100%;height:calc(100% - env(safe-area-inset-top) - 170.6px)}
