@@ -1,0 +1,29 @@
+:root{color-scheme:light;--sky:#d9dfe1;--ink:#12181a;--soft:#4c585c;--line:#a9b4b8;--signal:#ffd60a}
+*{box-sizing:border-box}
+html{height:100%;background:var(--sky);-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+main{outline:0}
+h1{margin:0;font-weight:800;letter-spacing:-.03em;line-height:1}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+/* Accueil : la falaise, de l'exit au sol */
+.home{position:relative;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;overflow:hidden;padding:calc(env(safe-area-inset-top) + 28px) 24px calc(env(safe-area-inset-bottom) + 14px)}
+.home h1{font-size:60px}
+.cliff{position:absolute;inset:0 0 0 auto;width:42%;height:100%;color:var(--ink)}
+.drop{position:relative;flex:1;display:flex;flex-direction:column;justify-content:space-evenly;width:60%;margin:0;padding:12px 0;list-style:none}
+.drop a{display:block;padding:14px 0;border-top:2px solid var(--ink)}
+.drop a:active{background:var(--signal)}
+.drop b{display:block;font-size:27px;line-height:1.15;letter-spacing:-.02em}
+.drop span{color:var(--soft);font-size:15px}
+.ground{position:relative;align-self:flex-start;padding:12px 0;font-weight:600}
+
+/* Écrans intérieurs */
+.page{min-height:100vh;min-height:100dvh;max-width:640px;margin:auto;padding:calc(env(safe-area-inset-top) + 8px) 24px calc(env(safe-area-inset-bottom) + 24px)}
+.back{display:inline-flex;align-items:center;gap:8px;min-height:48px;margin-left:-4px;font-weight:600}
+.page h1{font-size:40px;margin:14px 0 28px}
+.empty{margin:0;padding-top:18px;border-top:2px solid var(--ink);color:var(--soft)}
+dl{margin:0}
+dl div{display:flex;justify-content:space-between;gap:16px;padding:15px 0;border-top:1px solid var(--line)}
+dd{margin:0;color:var(--soft);text-align:right}
+#update{position:fixed;z-index:9;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);min-height:52px;border:0;background:var(--signal);color:var(--ink);font:600 16px/1.2 inherit;font-family:inherit}
