@@ -1,11 +1,15 @@
 // Augmenter le numéro à chaque mise en ligne, et lister tout nouveau fichier.
 const PREFIX = "basejump-";
-const CACHE = PREFIX + "v3";
-const FILES = ["./", "./index.html", "./manifest.json", "./css/app.css", "./js/app.js",
+const CACHE = PREFIX + "v4";
+const FILES = ["./", "./index.html", "./manifest.json", "./css/app.css", "./js/app.js", "./js/sections.js",
   "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", event => event.waitUntil(
   caches.open(CACHE).then(cache => cache.addAll(FILES.map(url => new Request(url, { cache: "reload" }))))));
+
+// En v3, le bouton « Actualiser » était recouvert : ces téléphones passent seuls à la suite.
+self.addEventListener("install", event => event.waitUntil(
+  caches.has(PREFIX + "v3").then(stuck => stuck && self.skipWaiting())));
 
 self.addEventListener("message", event => { if (event.data === "activer") self.skipWaiting(); });
 

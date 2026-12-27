@@ -1,10 +1,22 @@
-:root{color-scheme:light;--sky:#d9dfe1;--ink:#12181a;--signal:#ffd60a}
+:root{color-scheme:light;--sky:#d9dfe1;--ink:#12181a;--soft:#4c585c;--signal:#ffd60a}
 *{box-sizing:border-box}
 html{height:100%;overflow:hidden;background:var(--sky);-webkit-text-size-adjust:100%}
 /* Écran fixe : rien ne défile, dans aucun sens */
 body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
-.home{position:relative;height:100%;overflow:hidden;padding:calc(env(safe-area-inset-top) + 28px) 24px 0}
-.home h1{margin:0;font-size:60px;font-weight:800;letter-spacing:-.03em;line-height:1}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;text-align:left;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+h1{margin:0;font-weight:800;letter-spacing:-.03em;line-height:1}
+.home{position:relative;display:flex;flex-direction:column;height:100%;overflow:hidden;padding:calc(env(safe-area-inset-top) + clamp(12px,3.3vh,28px)) 24px calc(env(safe-area-inset-bottom) + 20px)}
+.home h1{font-size:60px}
+#menu{position:relative;flex:1;display:flex;flex-direction:column;justify-content:space-evenly;width:60%;margin:0;padding:0;list-style:none}
+#menu button{display:block;width:100%;padding:clamp(6px,1.6vh,14px) 0;border-top:2px solid var(--ink)}
+#menu button:active{background:var(--signal)}
+#menu b{display:block;font-size:27px;line-height:1.15;letter-spacing:-.02em}
+#menu span{color:var(--soft);font-size:15px}
+.page{height:100%;overflow:hidden;padding:calc(env(safe-area-inset-top) + 8px) 24px calc(env(safe-area-inset-bottom) + 20px)}
+.page h1{font-size:40px;margin:14px 0 28px}
+.back{display:inline-flex;align-items:center;gap:8px;min-height:48px;margin-left:-4px;font-weight:600}
+.empty{margin:0;padding-top:18px;border-top:2px solid var(--ink);color:var(--soft)}
 .cliff{position:absolute;inset:0 0 0 auto;width:42%;height:100%}
-#update{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);min-height:52px;border:0;background:var(--signal);color:var(--ink);font:inherit;font-weight:600;touch-action:manipulation}
-#update:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#update{position:fixed;z-index:9;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);min-height:52px;border:0;background:var(--signal);color:var(--ink);font:inherit;font-weight:600;text-align:center}

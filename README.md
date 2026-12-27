@@ -2,8 +2,8 @@
 
 Application BASE jump pour iPhone. Site statique, sans compilation, publié par GitHub Pages à chaque ajout sur `main`.
 
-- `index.html` : la page d'accueil, seul écran pour l'instant
-- `js/app.js` : proposition des mises à jour
+- `js/sections.js` : les menus de l'accueil
+- `js/app.js` : ouverture des menus et mises à jour
 - `css/app.css` : apparence
 - `sw.js` : fonctionnement sans réseau (changer le numéro à chaque mise en ligne)
 
