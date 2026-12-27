@@ -2,7 +2,7 @@
 import { kinds } from "./sections.js";
 import { safe, day, today, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
 import { STAYS, presetFor, rememberSpot, spotOffers, readSpots, readPins } from "./messpots.js";
-import { offers, readItems, about, asPitch } from "./materiel.js";
+import { offers, readItems, asPitch } from "./materiel.js";
 import { load, save } from "./store.js";
 import { spots } from "./spots.js";
 import { details } from "./details.js";
@@ -36,7 +36,7 @@ export const FIELDS = [
   { key: "pitch", name: "Pitch", zone: "details", type: "text", hint: "Taille, par exemple 36", quick: () => offers("pilot"), tidy: asPitch },
   { key: "opening", name: "Ouverture", zone: "details", type: "text", quick: ["Axée", "Décalée à gauche", "Décalée à droite", "180°"], hint: "Axée" },
   { key: "landing", name: "Posé", zone: "details", type: "text", hint: "Lieu du posé" },
-  { key: "gear", name: "Matériel", zone: "details", type: "text", hint: "#1", keep: true, quick: () => offers("rig"), show: j => safe([j.gear, about(j.gear)].filter(Boolean).join(" ")) },
+  { key: "gear", name: "Matériel", zone: "details", type: "text", hint: "Nom de l'équipement", keep: true, quick: () => offers("rig") },
   { key: "extras", name: "Accessoires", zone: "details", type: "text", many: true, hint: "Casque, caméra…", keep: true, quick: () => offers("other"), never: /snatch|pitch|extracteur/i },
   { key: "suit", name: "Vêtement", zone: "details", type: "text", hint: "Tenue portée", keep: true, quick: () => offers("suit") },
   { key: "friends", name: "Amis", zone: "details", type: "text", many: true, hint: "Prénoms, avec des virgules" },

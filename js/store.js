@@ -4,9 +4,9 @@ const KEY = "basejump:carnet";
 
 // Le matériel donné par Nils. `art` : son dessin dans js/dessins.js. `kit` : ce qui a déjà été ajouté à ce carnet,
 // pour ne jamais remettre un matériel qu'il a supprimé.
-const KIT = 3;
+const KIT = 4, PACK = "PACK HYBRID & ALL T 🇫🇷";
 const SNATCH = /^(?:snatch|pitch|extracteur)\s*(\d+(?:[.,]\d+)?)?\s*(?:pouces|")?$/i;
-const rigs = () => [{ id: "mat-1", type: "rig", number: 1, canopy: "ALL-T", container: "Alien UL", art: "allt" }];
+const rigs = () => [{ id: "mat-1", type: "rig", number: 1, name: PACK, canopy: "ALL-T", container: "Alien UL", art: "allt" }];
 const pitches = () => [[36, "rouge"], [38, "blanc"], [44, "bleu"], [48, "noir"]].map(([size, color]) => ({ id: `pitch-${size}`, type: "pilot", size, colors: [color] }));
 function stock(data) {
   if (data.kit >= KIT) return false;
@@ -25,6 +25,12 @@ function stock(data) {
       return !j.pitch;
     });
     if (left.length) j.extras = left.join(", "); else delete j.extras;
+  }
+  // L'équipement porte un nom au lieu de « #1 », y compris dans les sauts et les spots déjà notés.
+  const pack = data.items.find(i => i.art === "allt");
+  if (pack) {
+    pack.name ??= PACK;
+    for (const j of [...data.jumps, ...(data.spots ?? [])]) if (j.gear?.trim() === `#${pack.number}`) j.gear = pack.name;
   }
   data.kit = KIT;
   return true;

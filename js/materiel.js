@@ -1,4 +1,4 @@
-// Le matériel : équipements numérotés (« #2 »), pitchs (extracteurs), tenues, accessoires.
+// Le matériel : équipements avec leur voile, leur harnais et leurs pitchs (extracteurs), tenues, accessoires.
 // Un saut garde le nom écrit, comme sur le carnet papier ; le lien se fait par ce nom.
 import { load, save } from "./store.js";
 import { views, miniArt } from "./dessins.js";
@@ -11,7 +11,7 @@ const OWN = [{ key: "bought", name: "Depuis le", title: "Tu l'as depuis le", typ
 // `slot` : la donnée du saut où ce matériel est noté.
 const TYPES = {
   rig: { title: "Équipement", plural: "Équipements", slot: "gear", fields: [
-    { key: "number", name: "Numéro", type: "number", one: "L'équipement #", show: i => `#${i.number}` },
+    { ...NAME, title: "Nom de l'équipement", hint: "Le nom de ton pack" },
     { key: "canopy", name: "Voile", title: "Nom de la voile", type: "text", hint: "Marque et modèle", part: 0 },
     { key: "size", name: "Taille voile", title: "Taille de la voile", type: "size", unit: "pi²", part: 0 },
     { key: "container", name: "Harnais", title: "Nom du harnais", type: "text", hint: "Marque et modèle", part: 1 },
@@ -26,7 +26,7 @@ const TYPES = {
 };
 
 const items = () => load().items ?? [];
-export const label = i => i.type === "rig" ? `#${i.number}` : i.type === "pilot" ? !i.size ? i.name ?? "" : `${i.name || "Pitch"} ${fr(i.size)}` : i.name ?? "";
+export const label = i => i.type === "rig" ? i.name || `#${i.number}` : i.type === "pilot" ? !i.size ? i.name ?? "" : `${i.name || "Pitch"} ${fr(i.size)}` : i.name ?? "";
 // Un pitch noté dans les accessoires, comme avant, compte aussi.
 const slots = type => type === "pilot" ? ["pitch", "extras"] : [TYPES[type].slot];
 const words = (jump, slot) => String(jump[slot] ?? "").split(slot === "extras" ? "," : /$^/).map(t => plain(t).trim());
@@ -42,9 +42,8 @@ export const asPitch = text => {
   return some.length === 1 ? label(some[0]) : `Pitch ${fr(size)}`;
 };
 
-// Pour la fiche d'un saut : ce qu'elle propose, et la voile derrière « #2 ».
-export const offers = (...types) => items().filter(i => types.includes(i.type) && label(i)).map(i => ({ name: label(i), about: i.type === "rig" ? i.canopy : (i.colors ?? []).map(c => COLORS[c][0]).join(", ") })).sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
-export const about = gear => items().find(i => i.type === "rig" && label(i) === gear)?.canopy ?? "";
+// Pour la fiche d'un saut : ce qu'elle propose.
+export const offers = (...types) => items().filter(i => types.includes(i.type) && label(i)).map(i => ({ name: label(i), about: i.type === "rig" ? "" : (i.colors ?? []).map(c => COLORS[c][0]).join(", ") })).sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
 
 const TEXTS = ["name", "canopy", "container", "fit", "notes"];
 export function readItems(list) {
@@ -96,11 +95,12 @@ export function gearScreen(root) {
   add.onclick = () => openItem(null, page, show);
   page.querySelector(".back").after(add);
   function show() {
-    const all = items(), top = root.querySelector(".gears")?.scrollTop ?? 0;
+    // Les pitchs se voient dans l'équipement, pas à part.
+    const all = items().filter(i => i.type !== "pilot"), top = root.querySelector(".gears")?.scrollTop ?? 0;
     root.innerHTML = all.length
       ? `<div class="gears">${Object.entries(TYPES).map(([type, t]) => {
           const some = all.filter(i => i.type === type).sort((a, b) => type === "rig" ? a.number - b.number : label(a).localeCompare(label(b), "fr", { numeric: true }));
-          return some.length ? `<h2>${some.length > 1 ? t.plural : t.title}</h2>${some.map(i => `<button type="button" data-item="${i.id}">${drawing(i, "mini")}<b>${safe(type === "rig" && i.canopy ? i.canopy : label(i))}${type === "rig" ? `<small>${safe([i.canopy && label(i), i.container].filter(Boolean).join(", "))}</small>` : ""}</b><span>${times(used(i).length)}</span></button>`).join("")}` : "";
+          return some.length ? `<h2>${some.length > 1 ? t.plural : t.title}</h2>${some.map(i => `<button type="button" data-item="${i.id}">${drawing(i, "mini")}<b>${safe(label(i))}${type === "rig" && (i.canopy || i.container) ? `<small>${safe([i.canopy, i.container].filter(Boolean).join(", "))}</small>` : ""}</b><span>${times(used(i).length)}</span></button>`).join("")}` : "";
         }).join("")}</div>`
       : `<div class="none-yet">${drawing({ type: "rig", colors: ["orange", "jaune"] })}<p>Ajoute ton premier équipement. L'app comptera les sauts faits avec.</p><button type="button" class="keep" data-first>Ajouter un équipement</button></div>`;
     if (all.length) root.querySelector(".gears").scrollTop = top;
@@ -133,7 +133,7 @@ function openItem(id, host, close, type) {
     else {
       // Renommé : les sauts déjà notés avec suivent.
       const old = plain(label(item)), fin = label(next);
-      if (label(item) !== fin) for (const j of now.jumps) for (const slot of slots(item.type)) if (words(j, slot).includes(old))
+      if (label(item) !== fin) for (const j of [...now.jumps, ...(now.spots ?? [])]) for (const slot of slots(item.type)) if (words(j, slot).includes(old))
         j[slot] = slot === "extras" ? j[slot].split(",").map(t => plain(t).trim() === old ? fin : t.trim()).join(", ") : fin;
       list[at] = next;
     }
@@ -153,7 +153,7 @@ function openItem(id, host, close, type) {
     if (kind === "rig") item.number = Math.max(0, ...same().map(i => i.number)) + 1;
     if (kind === "pilot") item.colors = ["bleu"];
     draw();
-    guide(fields().filter(f => f.key !== "number"), tools);
+    guide(fields(), tools);
   }
   // En volume si le téléphone le permet ; une seule scène, gardée d'un affichage à l'autre.
   function solid() {
@@ -166,7 +166,7 @@ function openItem(id, host, close, type) {
   function draw(message = "") {
     const head = `<div class="top"><button type="button" class="back">${arrow}Retour</button>${item ? '<button type="button" data-modify>Modifier</button>' : ""}</div>`;
     if (!item) {
-      box.innerHTML = `${head}<h1>Qu'est-ce que tu ajoutes ?</h1><div class="choice">${Object.entries(TYPES).map(([key, t]) => `<button type="button" data-pick="${key}"><b>${t.title}</b>${drawing({ type: key, name: "casque", colors: ["orange", "jaune"] })}</button>`).join("")}</div>`;
+      box.innerHTML = `${head}<h1>Qu'est-ce que tu ajoutes ?</h1><div class="choice">${Object.entries(TYPES).filter(([key]) => key !== "pilot").map(([key, t]) => `<button type="button" data-pick="${key}"><b>${t.title}</b>${drawing({ type: key, name: "casque", colors: ["orange", "jaune"] })}</button>`).join("")}</div>`;
       return;
     }
     const rig = item.type === "rig", turns = (rig || item.type === "pilot") && solid();
@@ -177,12 +177,12 @@ function openItem(id, host, close, type) {
     const all = fields().filter(f => part === null || f.part === undefined ? part !== 1 || f.part === 1 : f.part === part).filter(f => f.key !== "number");
     const main = rig ? part ? "container" : "canopy" : "name";
     const jumps = rig ? usedPart(item, main) : used(item), last = jumps.filter(j => j.date).map(j => j.date).sort().at(-1);
-    const facts = all.filter(f => ![main, "colors", "notes"].includes(f.key)).map(f => {
+    const facts = all.filter(f => ![main, "name", "colors", "notes"].includes(f.key)).map(f => {
       const value = shown(f, item);
       return value && `<button type="button" data-key="${f.key}"><b>${value}</b><span>${f.name}</span></button>`;
     }).join("");
     const left = all.filter(f => item[f.key] == null).length;
-    const title = rig ? `<button type="button" class="tag" data-key="number">Équipement ${label(item)}</button><button type="button" data-key="${main}"${item[main] ? "" : ' class="void"'}><h1>${item[main] ? safe(item[main]) : `+ Nom ${part ? "du harnais" : "de la voile"}`}</h1></button>`
+    const title = rig ? `<button type="button" data-key="${main}"${item[main] ? "" : ' class="void"'}><h1>${item[main] ? safe(item[main]) : `+ Nom ${part ? "du harnais" : "de la voile"}`}</h1></button>`
       : `<button type="button" data-key="${item.type === "pilot" ? "size" : "name"}"><h1>${safe(label(item) || TYPES[item.type].title)}</h1></button>${item.type === "pilot" ? "" : `<p class="soft">${TYPES[item.type].title}</p>`}`;
     const sheet = pitches ? `<div class="pitches">${pitches.map(i => `<button type="button" data-pitch="${i.id}" aria-pressed="${i === shownPitch}"><b>${safe(label(i))}</b><i>${i === shownPitch ? "Modifier" : ""}</i><span>${times(used(i).length)}</span></button>`).join("")}</div>
       <button type="button" class="${pitches.length ? "more" : "keep"}" data-new>${pitches.length ? "Ajouter un pitch" : "Ajouter mon premier pitch"}</button>`
@@ -190,7 +190,7 @@ function openItem(id, host, close, type) {
       ${facts && `<div class="details">${facts}</div>`}
       ${item.notes && part !== 1 ? `<button type="button" class="story" data-key="notes"><span>${safe(item.notes)}</span></button>` : ""}
       ${left ? `<button type="button" class="more" data-fill>Compléter, ${left} info${left > 1 ? "s" : ""} en plus</button>` : ""}`;
-    box.innerHTML = `${pitches ? head.replace(" data-modify>Modifier", " hidden>") : head}<div class="stage">${turns ? model.known ? "" : '<p class="hint">Fais tourner, pince pour zoomer</p>' : rig ? picture(views(item, canopy(item.colors))[view][1], "gear-art") : drawing(item)}</div>
+    box.innerHTML = `${pitches ? head.replace(" data-modify>Modifier", " hidden>") : head}${rig ? `<button type="button" class="pack" data-key="name">${safe(label(item))}</button>` : ""}<div class="stage">${turns ? model.known ? "" : '<p class="hint">Fais tourner, pince pour zoomer</p>' : rig ? picture(views(item, canopy(item.colors))[view][1], "gear-art") : drawing(item)}</div>
       ${rig ? `<div class="sides" role="group" aria-label="Partie">${tabs.map((word, i) => `<button type="button" data-view="${i}" aria-pressed="${i === view}">${word}</button>`).join("")}</div>` : ""}
       ${sheet}<p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer</button>' : ""}`;
     if (turns) {

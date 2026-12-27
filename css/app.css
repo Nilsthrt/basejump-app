@@ -347,3 +347,9 @@ rect.cells{fill:var(--signal);stroke:var(--ink);stroke-width:2}
 .sheet .keep{margin-top:4px}
 .sheet .more{min-height:0;margin:0;text-decoration:none}
 .sheet .put{margin-top:10px}
+/* Le nom de l'équipement, au-dessus de son dessin */
+.pack{align-self:center;max-width:100%;min-height:44px;font-size:clamp(17px,5vw,21px);font-weight:800;letter-spacing:-.01em;line-height:1.15;text-align:center}
+.gears b{white-space:normal;font-size:18px;padding:10px 0}
+.gears small{display:block;margin:2px 0 0;font-size:15px}
+.item .choice button:first-child{grid-column:span 2}
+.gears b,.saut .details b{text-wrap:balance}
