@@ -18,14 +18,15 @@ export const COLORS = {
 // la couleur de la page, et ne la relit que si une couche apparaît tout en haut. On en pose une, un instant.
 const bar = () => document.querySelector('meta[name="theme-color"]');
 export const tinted = () => bar().content;
-let strip = null, timer = 0;
+let strip = null;
 export function tint(color) {
   bar().content = color;
-  strip?.remove(); clearTimeout(timer);
-  strip = document.createElement("div");
+  strip?.remove();
+  const mine = strip = document.createElement("div");
   strip.className = "strip"; strip.style.backgroundColor = color;
   document.body.append(strip);
-  timer = setTimeout(() => requestAnimationFrame(() => { strip?.remove(); strip = null; }), 120);
+  // Deux images suffisent à l'iPhone ; plus longtemps, on la verrait.
+  requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { mine.remove(); if (strip === mine) strip = null; })));
 }
 export const refused = "Le téléphone n'a pas pu enregistrer.";
 

@@ -97,7 +97,8 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .pin.event circle{fill:var(--ink)}
 #mode{position:relative;align-self:flex-start;display:grid;place-items:center;width:48px;height:48px;margin-left:-8px}
 /* html et body changent d'un coup : l'iPhone y lit la couleur de la barre d'état. */
-.view *,.home{transition:fill .35s,opacity .35s,background-color .35s}
+/* 0,11 s à vitesse constante : la barre d'état de l'iPhone change exactement à ce rythme (mesuré sur iOS 26.6). */
+.view *,.home{transition:fill .11s linear,opacity .11s linear,background-color .11s linear}
 .home{background:var(--sky)}
 @media (prefers-reduced-motion:reduce){.view *,.home{transition:none}}
 #update{position:fixed;z-index:9;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);min-height:52px;border:0;background:var(--signal);color:var(--dark);font:inherit;font-weight:600;text-align:center}
