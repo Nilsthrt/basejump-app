@@ -15,6 +15,7 @@ Application BASE jump pour iPhone. Site statique, sans compilation, publié par 
 - `js/messpots.js` : les spots de Nils, avec les infos qui préremplissent un saut
 - `js/curseurs.js` : le curseur des spots où Nils a sauté
 - `js/sauvegarde.js` : copie automatique du carnet dans un dépôt GitHub privé
+- `js/ouverture.js` : le lever du jour à l'ouverture de l'app
 - `js/medias.js` : photos et vidéos d'un saut ou d'un spot, gardées sur le téléphone (IndexedDB)
 - `js/detail.js` : carte détaillée de la France à l'Autriche (OpenStreetMap par OpenFreeMap, relief Terrain Tiles), dessinée aux couleurs de l'app
 - `js/search.js` : les jumelles (recherche d'un saut)

@@ -7,6 +7,7 @@ import { glass, searchScreen } from "./search.js";
 import { openJump, openSettings, pickJumps } from "./saut.js";
 import { startBackup, state as backup } from "./sauvegarde.js";
 import { gearScreen } from "./materiel.js";
+import { opening } from "./ouverture.js";
 import { safe, day, tint } from "./champs.js";
 
 const search = { id: "recherche", title: "Rechercher", empty: "" };
@@ -137,6 +138,7 @@ const warn = () => { const bad = Boolean(backup()?.error); gear.classList.toggle
 addEventListener("basejump-sauvegarde", warn);
 warn();
 startBackup();
+opening(home);
 
 // Mise à jour : proposée, jamais imposée pendant l'utilisation.
 if ("serviceWorker" in navigator) {

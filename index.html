@@ -12,7 +12,8 @@
 <link rel="apple-touch-icon" href="./icons/base-180.png">
 <link rel="stylesheet" href="./css/app.css">
 <script>
-// Avant l'affichage, pour éviter un éclair de l'autre mode.
+// Avant l'affichage, pour éviter un éclair de l'autre mode, ou de l'accueil avant l'ouverture.
+document.documentElement.classList.add("opening");
 try { if (localStorage.getItem("basejump:mode") === "nuit") document.documentElement.dataset.mode = "nuit"; } catch {}
 </script>
 <title>BASE</title>

@@ -456,3 +456,18 @@ body{background:var(--sky)}
 .item h1.void{color:var(--soft)}
 .pitches .about{display:block;width:100%;min-height:44px;overflow:hidden;color:var(--soft);font-size:15px;white-space:nowrap;text-overflow:ellipsis;border-bottom:1px solid var(--hills)}
 .lecture p{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;margin-top:10px;font-size:18px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+/* Ouverture : le lever du jour */
+.opening .home>*{opacity:0;animation:rescue 0s 6s forwards}
+@keyframes rescue{to{opacity:1}}
+.dawning>.view{visibility:hidden}
+.dawn{position:absolute;inset:0;z-index:3;overflow:hidden;background:var(--sky);--mist:255 246 228;--warm:255 158 104}
+[data-mode=nuit] .dawn{--mist:176 132 158;--warm:120 58 92}
+.dawning>:is(h1,ul,button){z-index:4;pointer-events:none}
+.dawn>*{position:absolute;will-change:transform,opacity}
+.dawn>svg{inset:0;width:100%;height:100%;overflow:visible}
+.dawn .stars{opacity:0}
+[data-mode=nuit] .dawn .stars{opacity:.6}
+.dawn .far{fill:color-mix(in srgb,var(--hills) 55%,var(--sky))}
+.glow{inset:0;background:linear-gradient(to top,rgb(var(--warm)/.62),rgb(var(--warm)/.28) 34%,rgb(var(--warm)/0) 72%)}
+.halo{margin:0;translate:-50% -50%;border-radius:50%;background:radial-gradient(closest-side,rgb(var(--mist)/.85),rgb(var(--mist)/.35) 45%,rgb(var(--mist)/0))}
+.mist{left:-45%;width:190%;background:radial-gradient(38% 50% at 32% 52%,rgb(var(--mist)/.95),rgb(var(--mist)/.5) 45%,rgb(var(--mist)/0)),radial-gradient(40% 42% at 66% 46%,rgb(var(--mist)/.9),rgb(var(--mist)/.42) 48%,rgb(var(--mist)/0))}
