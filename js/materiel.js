@@ -3,7 +3,7 @@
 import { load, save } from "./store.js";
 import { views, miniArt } from "./dessins.js";
 import { stage } from "./trois.js";
-import { COLORS, safe, plain, day, arrow, pencil, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
+import { COLORS, safe, plain, day, arrow, fr, refused, overlay, guide, modify, shown } from "./champs.js";
 
 const NAME = { key: "name", name: "Nom", type: "text" };
 const OWN = [{ key: "bought", name: "Depuis le", title: "Tu l'as depuis le", type: "date" }, { key: "notes", name: "Notes", type: "long" }];
@@ -113,6 +113,13 @@ export function gearScreen(root) {
   show();
 }
 
+// Une note entière, à lire seulement : elle se change par « Modifier ».
+function readNote(item, host) {
+  const { box, end } = overlay(host, "lecture", `<div class="top"><button type="button" class="back">${arrow}Retour</button></div><h1>${safe(label(item))}</h1><p>${safe(item.notes)}</p>`);
+  box.querySelector(".back").onclick = event => { event.stopPropagation(); end(); };
+  box.querySelector(".back").focus({ preventScroll: true });
+}
+
 // `id` absent : nouveau matériel, gardé seulement après « Enregistrer ».
 // `direct` : ouvre tout de suite la liste à modifier, sans passer par sa page.
 function openItem(id, host, close, type, direct) {
@@ -180,39 +187,35 @@ function openItem(id, host, close, type, direct) {
     const jumps = rig ? usedPart(item, main) : used(item), last = jumps.filter(j => j.date).map(j => j.date).sort().at(-1);
     const facts = all.filter(f => ![main, "name", "colors", "notes"].includes(f.key)).map(f => {
       const value = shown(f, item);
-      return value && `<button type="button" data-key="${f.key}"><b>${value}</b><span>${f.name}</span></button>`;
+      return value && `<div><b>${value}</b><span>${f.name}</span></div>`;
     }).join("");
-    const left = all.filter(f => item[f.key] == null).length;
-    const title = rig ? `<button type="button" data-key="${main}"${item[main] ? "" : ' class="void"'}><h1>${item[main] ? safe(item[main]) : `+ Nom ${part ? "du harnais" : "de la voile"}`}</h1></button>`
-      : `<button type="button" data-key="${item.type === "pilot" ? "size" : "name"}"><h1>${safe(label(item) || TYPES[item.type].title)}</h1></button>${item.type === "pilot" ? "" : `<p class="soft">${TYPES[item.type].title}</p>`}`;
-    const sheet = pitches ? `<div class="pitches">${pitches.map(i => `<div><button type="button" data-pitch="${i.id}" aria-pressed="${i === shownPitch}"><b>${safe(label(i))}${i === shownPitch && i.notes ? `<small>${safe(i.notes)}</small>` : ""}</b><span>${times(used(i).length)}</span></button>${i === shownPitch ? `<button type="button" class="pen" data-pen="${i.id}" aria-label="Modifier ${safe(label(i))}">${pencil}</button>` : ""}</div>`).join("")}</div>
+    const title = rig ? `<h1${item[main] ? "" : ' class="void"'}>${item[main] ? safe(item[main]) : part ? "Harnais sans nom" : "Voile sans nom"}</h1>`
+      : `<h1>${safe(label(item) || TYPES[item.type].title)}</h1>${item.type === "pilot" ? "" : `<p class="soft">${TYPES[item.type].title}</p>`}`;
+    const sheet = pitches ? `<div class="pitches">${pitches.map(i => `<div><button type="button" data-pitch="${i.id}" aria-pressed="${i === shownPitch}"><b>${safe(label(i))}</b><span>${times(used(i).length)}</span></button></div>${i === shownPitch && i.notes ? `<button type="button" class="about" data-note="${i.id}">${safe(i.notes)}</button>` : ""}`).join("")}</div>
       <button type="button" class="${pitches.length ? "more" : "keep"}" data-new>${pitches.length ? "Ajouter un pitch" : "Ajouter mon premier pitch"}</button>`
       : `${title}${fresh ? "" : `<div class="chiffres"><div><b>${jumps.length}</b><span>${jumps.length > 1 ? "Sauts" : "Saut"}</span></div>${last ? `<div><b>${day(last)}</b><span>Dernier saut</span></div>` : ""}</div>`}
       ${facts && `<div class="details">${facts}</div>`}
-      ${item.notes && part !== 1 ? `<button type="button" class="story" data-key="notes"><span>${safe(item.notes)}</span></button>` : ""}
-      ${left ? `<button type="button" class="more quiet" data-fill>Ajouter des détails</button>` : ""}`;
-    box.innerHTML = `${pitches ? head.replace(" data-modify>Modifier", " hidden>") : head}${rig ? `<button type="button" class="pack" data-key="name">${safe(label(item))}</button>` : ""}<div class="stage">${turns ? model.known ? "" : '<p class="hint">Fais tourner, pince pour zoomer</p>' : rig ? picture(views(item, canopy(item.colors))[view][1], "gear-art") : drawing(item)}</div>
+      ${item.notes && part !== 1 ? `<button type="button" class="story" data-note="${item.id}"><span>${safe(item.notes)}</span></button>` : ""}`;
+    box.innerHTML = `${pitches && !shownPitch ? head.replace(" data-modify", " hidden data-modify") : head}${rig ? `<p class="pack">${safe(label(item))}</p>` : ""}<div class="stage">${turns ? model.known ? "" : '<p class="hint">Fais tourner, pince pour zoomer</p>' : rig ? picture(views(item, canopy(item.colors))[view][1], "gear-art") : drawing(item)}</div>
       ${rig ? `<div class="sides" role="group" aria-label="Partie">${tabs.map((word, i) => `<button type="button" data-view="${i}" aria-pressed="${i === view}">${word}</button>`).join("")}</div>` : ""}
       ${sheet}<p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer</button>' : ""}`;
     if (turns) {
       box.querySelector(".stage").prepend(model.canvas);
       pitches ? model.show("pitch", shownPitch ?? { colors: ["bleu"] }) : model.show(rig ? view ? "harnais" : "voile" : "pitch", item);
     }
-    fill = all.filter(f => item[f.key] == null);
+    shownId = shownPitch?.id;
   }
-  let fill = [];
+  let shownId; // le pitch à l'écran : c'est lui que « Modifier » ouvre
   const leave = () => { model?.end(); end(); if (changed) close?.(); };
   box.addEventListener("click", event => {
     const b = event.target.closest("button");
     if (!b) return;
     if (b.dataset.view) { view = Number(b.dataset.view); draw(); }
     else if (b.dataset.pitch) { picked = b.dataset.pitch; draw(); }
-    else if (b.dataset.pen) { picked = b.dataset.pen; openItem(picked, host, () => { changed = true; draw(); }, null, true); }
+    else if (b.dataset.note) readNote(items().find(i => i.id === b.dataset.note) ?? item, host);
     else if ("new" in b.dataset) openItem(null, host, () => { changed = true; draw(); }, "pilot");
     else if (b.dataset.pick) start(b.dataset.pick);
-    else if (b.dataset.key) edit(fields().find(f => f.key === b.dataset.key), item, same(), host, change => draw(apply(change) ? "" : refused));
-    else if ("fill" in b.dataset) guide(fill, tools);
-    else if ("modify" in b.dataset) change();
+    else if ("modify" in b.dataset) shownId ? openItem(shownId, host, () => { changed = true; draw(); }, null, true) : change();
     else if ("save" in b.dataset) !label(item) ? draw(item.type === "pilot" ? "Entre sa taille." : "Donne-lui un nom.") : taken(item) ? draw(`${safe(label(item))} existe déjà.`) : store(item) ? leave() : draw(refused);
     else if (fresh && item && touched && !sure) { sure = true; draw("Pas encore enregistré. Touche encore Retour pour l'abandonner."); }
     else leave();

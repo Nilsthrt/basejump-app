@@ -104,6 +104,7 @@ export function mountMedias(el, owner, host, { draft = false, changed } = {}) {
       return `<button type="button" data-at="${i}" aria-label="${m.video ? "Vidéo" : "Photo"} ${i + 1} sur ${all.length}"${m.thumb ? ` style="background-image:url(${m.thumb})"` : ""}>${more ? `<b>+${more}</b>` : m.video ? play : ""}</button>`;
     }).join("") + (left ? `<span role="status">${all.length ? "…" : "Ajout en cours…"}</span>` : `<label aria-label="Ajouter des photos ou vidéos">${all.length ? "+" : "Ajouter des photos ou vidéos"}<input type="file" accept="image/*,video/*" multiple></label>`) + (message ? `<p role="alert">${message}</p>` : "");
   };
+  for (const s of strips) if (!s.el.isConnected) strips.delete(s);
   strips.add({ el, owner, draw });
   draw();
   // Redessiner seulement s'il y a du nouveau : le bouton d'ajout ne change pas sous le doigt.

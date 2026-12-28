@@ -52,6 +52,13 @@ function totals(jump, jumps) {
   return `<p class="totals" aria-label="Totaux à ce saut">${objects.map(k => `<span${k.id === jump.object ? ' class="on"' : ""}>${k.letter} <b>${all.filter(j => j.object === k.id).length}</b></span>`).join("")}</p>`;
 }
 
+// Le bonhomme se dessine avec des repères nommés : chaque panneau a les siens.
+let marks = 0;
+function ownIds(art) {
+  const n = ++marks, names = [...art.querySelectorAll("[id]")].map(el => el.id);
+  for (const el of [art, ...art.querySelectorAll("*")]) for (const a of [...el.attributes]) for (const id of names)
+    if (a.name === "id" ? a.value === id : a.value === `#${id}` || a.value === `url(#${id})`) { el.setAttribute(a.name, a.value.replace(id, `${id}-${n}`)); break; }
+}
 const decor = scene => `<svg class="decor" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>`;
 
 // Supprimer un ou plusieurs sauts : on demande toujours avant, et on peut recaler les numéros des suivants.
@@ -126,10 +133,21 @@ export function openJump(id, host, { object, close } = {}) {
     data.jumps = now.jumps;
     return changed = true;
   }
-  box.innerHTML = '<div class="hero"></div><div class="body"></div>';
-  let scenery;
+  // Chaque saut est un panneau. Ses voisins attendent de chaque côté, déjà dessinés.
+  const track = document.createElement("div");
+  track.className = "track";
+  box.append(track);
+  const pane = side => {
+    const el = document.createElement("div");
+    el.className = "pane"; el.innerHTML = '<div class="hero"></div><div class="body"></div>';
+    if (side) { el.inert = true; el.style.left = `${side * 100}%`; }
+    track.append(el);
+    return el;
+  };
+  let cur = pane(0);
   const at = key => FIELDS.findIndex(f => f.key === key);
-  const missing = () => FIELDS.filter(f => f.type !== "kind" && jump[f.key] == null);
+  const lacks = jump => FIELDS.filter(f => f.type !== "kind" && jump[f.key] == null), missing = () => lacks(jump);
+  let swiper = null;
 
   function apply(change) {
     // Un spot retenu remplit le saut. Sur un saut déjà noté, il ne complète que ce qui manque.
@@ -145,19 +163,20 @@ export function openJump(id, host, { object, close } = {}) {
   const drop = () => askDelete([jump.id], host, () => { changed = true; leave(); });
   const tools = { item: () => jump, list: () => data.jumps, host, apply, done: message => draw(message), ready: () => filled };
   // Le décor de la catégorie, le même que sur sa page. Redessiné seulement si elle change.
-  function hero() {
-    const scene = scenes[jump.object], top = box.querySelector(".hero");
-    if (scenery === jump.object && top.children.length) return;
-    scenery = jump.object;
+  function hero(el, jump) {
+    const scene = scenes[jump.object], top = el.querySelector(".hero");
+    if (top.children.length && top.dataset.scene === String(jump.object)) return;
+    top.dataset.scene = jump.object;
     top.style.cssText = scene ? `--sky:${scene.bg};--ink:${scene.ink}` : "";
     top.classList.toggle("bare", !scene);
     top.innerHTML = `<div class="top"><button type="button" class="back">${arrow}Retour</button>${jump.object ? '<button type="button" data-modify>Modifier</button>' : ""}</div>${scene ? decor(scene) : ""}`;
-    if (scene) addJumper(top.querySelector(".decor"), scene.jumper, null);
-    tint(scene?.bg ?? plainTheme);
+    if (scene) { const art = top.querySelector(".decor"); addJumper(art, scene.jumper, null); ownIds(art); }
   }
-  function draw(message = "") {
-    hero();
-    const body = box.querySelector(".body");
+  const shade = () => tint(scenes[jump.object]?.bg ?? plainTheme);
+  function draw(message = "") { paint(cur, jump, message); shade(); swiper?.stale(); }
+  function paint(el, jump, message = "") {
+    hero(el, jump);
+    const body = el.querySelector(".body"), missing = () => lacks(jump);
     if (!jump.object) {
       body.innerHTML = `<h1>D'où as-tu sauté ?</h1><div class="choice">${objects.map(k => {
         const scene = scenes[k.id];
@@ -177,15 +196,15 @@ export function openJump(id, host, { object, close } = {}) {
     // Premier saut sur ce spot : on retient par défaut. Ensuite, seulement si Nils le demande.
     const hold = keep ?? !known, words = known ? "Mettre à jour ce spot avec ces infos" : "Retenir pour ce spot la prochaine fois";
     const memory = !news ? "" : fresh ? `<button type="button" class="tick" data-keep aria-pressed="${hold}"><i></i>${words}</button>` : known ? "" : `<button type="button" class="more" data-hold>Retenir ces infos pour ce spot</button>`;
-    body.innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut n°\u00a0${jump.number}</h1></button>${jump.date ? `<button type="button" data-field="${at("date")}">${day(jump.date, "long")}</button>` : ""}</div>
-      ${jump.place ? `<button type="button" class="spot" data-field="${at("place")}">${safe(jump.place)}</button>` : ""}
+    body.innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut n°\u00a0${jump.number}</h1></button>${jump.date ? `<button type="button" data-field="${at("date")}">${day(jump.date)}</button>` : ""}</div>
+      <button type="button" class="spot${jump.place ? "" : " void"}" data-field="${at("place")}">${jump.place ? safe(jump.place) : "Ajouter le lieu"}</button>
       ${zone("chiffres")}${zone("details")}
       ${jump.incident ? `<button type="button" class="story incident" data-field="${at("incident")}"><b>Incidents</b><span>${safe(jump.incident)}</span></button>` : ""}
       ${jump.notes ? `<button type="button" class="story" data-field="${at("notes")}"><span>${safe(jump.notes)}</span></button>` : ""}
       <div data-medias></div>
       ${left ? `<button type="button" class="more quiet" data-fill>Ajouter des détails</button>` : ""}
       ${memory}<p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer le saut</button>' : totals(jump, data.jumps)}`;
-    mountMedias(body.querySelector("[data-medias]"), owner, host, { draft: fresh, changed: () => { touched = true; sure = false; } });
+    mountMedias(body.querySelector("[data-medias]"), `saut:${jump.id}`, host, { draft: fresh, changed: () => { touched = true; sure = false; } });
   }
   const leave = saved => { if (fresh && !saved) dropMedias(owner); tint(plainTheme); end(); close?.(changed); };
   box.addEventListener("click", event => {
@@ -205,50 +224,78 @@ export function openJump(id, host, { object, close } = {}) {
     else if (fresh && touched && !sure) { sure = true; draw("Saut non enregistré. Touche encore Retour pour l'abandonner."); if (!jump.object) leave(); }
     else leave();
   });
-  if (!fresh) swipe();
+  if (!fresh) swiper = swipe();
   // Glisser vers la gauche montre le saut suivant, vers la droite le précédent. La page suit le doigt.
   function swipe() {
-    let from = null, old = null, side = 0, back = null, moving = false;
-    const show = next => { jump = next; owner = `saut:${next.id}`; keep = null; filled = sure = false; draw(); box.querySelector(".body").scrollTop = 0; };
-    const place = dx => { old.style.transform = `translateX(${dx}px)`; box.style.transform = `translateX(${dx + side * innerWidth}px)`; };
-    const clear = () => { old?.remove(); old = back = null; box.style.transform = box.style.transition = ""; moving = false; };
-    box.addEventListener("pointerdown", event => { if (!moving && event.isPrimary && event.clientX > 16) from = { x: event.clientX, y: event.clientY, t: event.timeStamp }; });
+    const near = new Map(); // -1 et 1 : { jump, el }
+    let from = null, side = 0, settle = null, timer = 0, slid = false, dx = 0, frame = 0;
+    const move = (x, time = 0) => { track.style.transition = time ? `transform ${time}ms cubic-bezier(.22,.8,.3,1)` : "none"; track.style.transform = x ? `translate3d(${x}px,0,0)` : "none"; };
+    const clear = () => { for (const { el } of near.values()) el.remove(); near.clear(); };
+    // Dessine un voisin, s'il y en a un.
+    function ready(way) {
+      if (near.has(way)) return near.get(way);
+      const all = [...data.jumps].sort((a, b) => a.number - b.number), next = all[all.findIndex(j => j.id === jump.id) + way];
+      if (!next) return null;
+      const el = pane(way), one = { jump: next, el };
+      paint(el, next); near.set(way, one);
+      return one;
+    }
+    // Un voisin à la fois, quand rien ne bouge.
+    const later = () => { clearTimeout(timer); timer = setTimeout(() => { if (!box.isConnected || from || settle) return; ready(1); timer = setTimeout(() => { if (box.isConnected && !from && !settle) ready(-1); }, 40); }, 60); };
+    function commit(way) {
+      const { jump: next, el } = near.get(way), old = cur;
+      near.delete(way); near.get(-way)?.el.remove(); near.delete(-way);
+      // L'ancien saut devient le voisin d'en face, sans être redessiné.
+      near.set(-way, { jump, el: old }); old.inert = true; old.style.left = `${-way * 100}%`; old.querySelector(".body").scrollTop = 0;
+      cur = el; cur.inert = false; cur.style.left = ""; track.prepend(cur);
+      jump = next; owner = `saut:${next.id}`; keep = null; filled = sure = false;
+      move(0); shade(); later();
+    }
+    box.addEventListener("pointerdown", event => {
+      if (!event.isPrimary) { return; }
+      settle?.(); slid = false;
+      if (event.clientX > 16) from = { x: event.clientX, y: event.clientY, last: event.clientX, t: event.timeStamp, speed: 0, on: false };
+    });
     box.addEventListener("pointermove", event => {
-      if (!from || moving) return;
-      const dx = event.clientX - from.x, dy = event.clientY - from.y;
-      if (!old) {
-        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { from = null; return; }
-        if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
-        side = dx < 0 ? 1 : -1;
-        const all = load().jumps.sort((a, b) => a.number - b.number), next = all[all.findIndex(j => j.id === jump.id) + side];
-        if (!next) { from = null; return; }
+      if (!from || !event.isPrimary) return;
+      const x = event.clientX - from.x, y = event.clientY - from.y;
+      if (!from.on) {
+        if (Math.abs(y) > 10 && Math.abs(y) > Math.abs(x)) { from = null; return; }
+        if (Math.abs(x) < 8 || Math.abs(x) < Math.abs(y) * 1.2) return;
+        from.on = slid = true; from.x = event.clientX; from.last = event.clientX; from.t = event.timeStamp; dx = 0;
         box.setPointerCapture(event.pointerId);
-        old = box.cloneNode(true); old.inert = true; host.append(old); back = jump;
-        show(next);
+        return;
       }
-      place(side > 0 ? Math.min(0, dx) : Math.max(0, dx));
+      const dt = event.timeStamp - from.t;
+      if (dt > 0) { from.speed = from.speed * 0.4 + (event.clientX - from.last) / dt * 0.6; from.last = event.clientX; from.t = event.timeStamp; }
+      // Au bout de la liste, la page résiste.
+      dx = event.clientX - from.x; side = dx < 0 ? 1 : -1;
+      if (!ready(side)) dx *= 0.22;
+      frame ||= requestAnimationFrame(() => { frame = 0; if (from?.on) move(dx); });
     });
     const lift = event => {
-      if (!from) return;
-      const dx = event.clientX - from.x, quick = Math.abs(dx) > 30 && event.timeStamp - from.t < 300;
+      if (!from || !event.isPrimary) return;
+      const { on, speed, t } = from, v = event.timeStamp - t > 80 ? 0 : speed;
       from = null;
-      if (!old) return;
-      const go = event.type === "pointerup" && dx * -side > 0 && (quick || Math.abs(dx) > innerWidth * 0.3), was = back;
-      const end = () => { if (!moving) return; clear(); if (!go) show(was); };
-      moving = true;
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return end();
-      old.style.transition = box.style.transition = "transform .24s cubic-bezier(.2,.7,.3,1)";
-      place(go ? -side * innerWidth : 0);
-      setTimeout(end, 260);
+      if (!on) return;
+      cancelAnimationFrame(frame); frame = 0;
+      const width = box.clientWidth, way = side, go = event.type === "pointerup" && dx && near.has(way) && (Math.abs(v) > 0.3 ? v * -way > 0 : Math.abs(dx) > width * 0.35);
+      const left = go ? width - Math.abs(dx) : Math.abs(dx), time = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : Math.round(Math.max(140, Math.min(300, left / Math.max(1.1, Math.abs(v)))));
+      let wait = 0;
+      settle = () => { clearTimeout(wait); settle = null; go ? commit(way) : move(0); if (!go) later(); };
+      if (!time) return settle();
+      move(go ? -way * width : 0, time);
+      wait = setTimeout(() => settle?.(), time + 20);
     };
     box.addEventListener("pointerup", lift);
     box.addEventListener("pointercancel", lift);
     // Un glissement qui finit sur un bouton ne l'actionne pas.
-    box.addEventListener("click", event => { if (moving) { event.stopImmediatePropagation(); event.preventDefault(); } }, true);
+    box.addEventListener("click", event => { if (slid) { slid = false; event.stopImmediatePropagation(); event.preventDefault(); } }, true);
+    return { stale() { clear(); later(); } };
   }
   draw();
   if (fresh && jump.object) guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")], tools);
-  else box.querySelector(".back").focus({ preventScroll: true });
+  else cur.querySelector(".back").focus({ preventScroll: true });
 }
 
 // Copie de sauvegarde : un fichier que l'on range où l'on veut, et que l'on peut relire.
