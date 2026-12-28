@@ -161,7 +161,8 @@ function openItem(id, host, close, type, direct) {
     if (kind === "rig") item.number = Math.max(0, ...same().map(i => i.number)) + 1;
     if (kind === "pilot") item.colors = ["bleu"];
     draw();
-    guide(fields(), tools);
+    // Quitter dès la première question : rien n'est gardé.
+    guide(fields(), { ...tools, quit: () => { item = null; touched = sure = false; type ? leave() : draw(); } });
   }
   // En volume si le téléphone le permet ; une seule scène, gardée d'un affichage à l'autre.
   function solid() {

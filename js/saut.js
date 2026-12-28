@@ -147,13 +147,17 @@ export function openJump(id, host, { close } = {}) {
   let cur = pane(0);
   const at = key => FIELDS.findIndex(f => f.key === key);
   const lacks = jump => FIELDS.filter(f => f.type !== "kind" && jump[f.key] == null), missing = () => lacks(jump);
-  let swiper = null;
+  const blank = { ...jump }; // le saut avant toute réponse
+  let swiper = null, auto = {};
 
   function apply(change) {
+    // Lieu changé pendant la création : ce que l'ancien spot avait rempli tout seul s'en va avec lui.
+    if (fresh && "place" in change && change.place !== jump.place) for (const k in auto) if (jump[k] === auto[k] && !(k in change)) change = { ...change, [k]: undefined };
     // Un spot retenu remplit le saut. Sur un saut déjà noté, il ne complète que ce qui manque.
     const spot = change.place && change.place !== jump.place && presetFor(change.place);
     if ("place" in change) { filled = Boolean(spot); keep = null; }
     if (spot) change = { ...change, ...Object.fromEntries(STAYS.filter(k => spot[k] != null && (fresh || jump[k] == null || k === "object")).map(k => [k, spot[k]])) };
+    if (fresh && "place" in change && change.place !== jump.place) auto = Object.fromEntries(Object.entries(change).filter(([k, v]) => k !== "place" && k !== "object" && v !== undefined));
     const next = { ...jump, ...change };
     for (const k in next) if (next[k] === undefined) delete next[k];
     if (!fresh) { const before = jump.place; if (!store(next)) return false; followPlace(before, next.place); }
@@ -210,7 +214,8 @@ export function openJump(id, host, { close } = {}) {
   box.addEventListener("click", event => {
     const b = event.target.closest("button");
     if (!b) return;
-    if (b.dataset.pick) { apply({ object: b.dataset.pick }); draw(); guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")], tools); }
+    // Retour à la première question : on rechoisit la catégorie, ou on quitte.
+    if (b.dataset.pick) { apply({ object: b.dataset.pick }); draw(); guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")], { ...tools, quit: () => { jump = { ...blank }; auto = {}; touched = sure = filled = false; keep = null; draw(); } }); }
     else if (b.dataset.field) edit(FIELDS[b.dataset.field], jump, data.jumps, host, change => draw(apply(change) ? "" : refused));
     else if ("fill" in b.dataset) guide([...missing()].sort((a, c) => (c.key === "place") - (a.key === "place")), tools);
     else if ("modify" in b.dataset) modify(FIELDS, { ...tools, remove: fresh ? null : { ask: "Supprimer ce saut", now: drop } });

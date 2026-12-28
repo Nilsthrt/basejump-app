@@ -117,5 +117,5 @@ function editSpot(host, id, close, start) {
     if (!id) { if (!write(spot)) return close(refused); id = spot.id; }
     review();
   };
-  guide(fields(), { ...tools, done: finish, ready: () => Boolean(id) });
+  guide(fields(), { ...tools, done: finish, quit: () => close(), ready: () => Boolean(id) });
 }

@@ -55,7 +55,7 @@ export function edit(field, jump, jumps, host, done, guide) {
     wind: () => `<div class="pair"><label class="unit"><span>de</span><input name="a" type="text" inputmode="decimal" value="${value?.[0] ?? ""}"></label><label class="unit"><span>à</span><input name="b" type="text" inputmode="decimal" value="${value?.[1] ?? ""}"><span>km/h</span></label></div>`,
     long: () => `<textarea name="a" maxlength="2000" placeholder="${field.hint ?? ""}">${safe(value ?? "")}</textarea>`,
   }[field.type] ?? (() => `<input name="a" type="text" maxlength="${field.max ?? 120}" autocomplete="off" enterkeyhint="done" placeholder="${field.hint ?? ""}" value="${safe(value ?? "")}">`);
-  const { box, end } = overlay(host, "edit", `<form><div class="top"><button type="button" ${guide ? "data-stop>Terminer" : "data-cancel>Annuler"}</button>${field.type === "kind" ? "" : `<button type="submit">${guide && guide.at < guide.of ? "Suivant" : "OK"}</button>`}</div>${guide ? `<div class="steps" role="img" aria-label="Étape ${guide.at} sur ${guide.of}">${Array.from({ length: guide.of }, (_, i) => `<i${i < guide.at ? ' class="on"' : ""}></i>`).join("")}</div>` : ""}
+  const { box, end } = overlay(host, "edit", `<form><div class="top">${guide ? `<button type="button" class="back" data-prev>${arrow}Retour</button>` : '<button type="button" data-cancel>Annuler</button>'}${guide && guide.at < guide.of ? '<button type="button" class="stop" data-stop>Terminer</button>' : ""}${field.type === "kind" ? "" : `<button type="submit">${guide && guide.at < guide.of ? "Suivant" : "OK"}</button>`}</div>${guide ? `<div class="steps" role="img" aria-label="Étape ${guide.at} sur ${guide.of}">${Array.from({ length: guide.of }, (_, i) => `<i${i < guide.at ? ' class="on"' : ""}></i>`).join("")}</div>` : ""}
     <h1>${field.title ?? field.name}</h1>${control()}<p class="wrong" role="alert"></p><div class="quick"></div></form>`);
   const form = box.querySelector("form"), quick = box.querySelector(".quick"), wrong = box.querySelector(".wrong");
   const input = form.elements.a;
@@ -88,6 +88,7 @@ export function edit(field, jump, jumps, host, done, guide) {
     const b = event.target.closest("button");
     if (!b) return;
     if ("cancel" in b.dataset) end();
+    else if ("prev" in b.dataset) { event.stopPropagation(); end(); guide.back(); }
     else if ("stop" in b.dataset) { stop = true; form.requestSubmit(); }
     else if (b.dataset.kind) finish({ object: b.dataset.kind });
     // Toucher le choix déjà fait l'enlève.
@@ -155,15 +156,17 @@ export function edit(field, jump, jumps, host, done, guide) {
 // Saisie pas à pas : un champ par écran, « Suivant » passe ce qu'on ne sait pas.
 // `item()` rend l'objet à jour, `list()` ceux du même genre, `apply(change)` garde la réponse.
 // `ready()` vrai après le lieu : le spot a tout prérempli, on ne demande plus rien.
-export function guide(fields, { item, list, host, apply, done, ready }) {
+// Retour revient à la question d'avant ; à la première, `quit` abandonne la création.
+export function guide(fields, { item, list, host, apply, done, ready, quit = () => done("") }) {
+  const past = [];
   const step = n => edit(fields[n], item(), list(), host, (change, stop) => {
     const ok = apply(change);
     let next = n + 1;
     // La hauteur vient d'être remplie par le spot : inutile de la redemander.
     while (fields[n].key === "place" && fields[next] && item()[fields[next].key] != null) next++;
     if (ok && fields[n].key === "place" && ready?.()) return done("");
-    ok && !stop && next < fields.length ? step(next) : done(ok ? "" : refused);
-  }, { at: n + 1, of: fields.length });
+    if (ok && !stop && next < fields.length) { past.push(n); step(next); } else done(ok ? "" : refused);
+  }, { at: n + 1, of: fields.length, back: () => past.length ? step(past.pop()) : quit() });
   if (fields.length) step(0);
 }
 
