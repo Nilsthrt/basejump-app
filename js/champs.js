@@ -14,10 +14,19 @@ export const COLORS = {
   noir: ["Noir", "#241a24"], blanc: ["Blanc", "#fbf6ec"], gris: ["Gris", "#8f8a90"], rouge: ["Rouge", "#c22f2a"], orange: ["Orange", "#f4633a"],
   jaune: ["Jaune", "#f3b52f"], vert: ["Vert", "#4d8a4b"], bleu: ["Bleu", "#2c6aa8"], violet: ["Violet", "#6c3b8c"], rose: ["Rose", "#e27a9c"],
 };
-// La couleur de la barre d'état. L'iPhone garde parfois l'ancienne si la balise est seulement modifiée : on la remplace.
+// La couleur de la barre d'état. Depuis iOS 26, une app de l'écran d'accueil ignore theme-color : elle prend
+// la couleur de la page, et ne la relit que si une couche apparaît tout en haut. On en pose une, un instant.
 const bar = () => document.querySelector('meta[name="theme-color"]');
 export const tinted = () => bar().content;
-export function tint(color) { const old = bar(), next = old.cloneNode(); next.content = color; old.replaceWith(next); }
+let strip = null, timer = 0;
+export function tint(color) {
+  bar().content = color;
+  strip?.remove(); clearTimeout(timer);
+  strip = document.createElement("div");
+  strip.className = "strip"; strip.style.backgroundColor = color;
+  document.body.append(strip);
+  timer = setTimeout(() => requestAnimationFrame(() => { strip?.remove(); strip = null; }), 120);
+}
 export const refused = "Le téléphone n'a pas pu enregistrer.";
 
 export function overlay(host, name, html) {

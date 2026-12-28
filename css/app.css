@@ -96,8 +96,10 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .pin.open circle{fill:var(--signal)}
 .pin.event circle{fill:var(--ink)}
 #mode{position:relative;align-self:flex-start;display:grid;place-items:center;width:48px;height:48px;margin-left:-8px}
-.view *,html,body{transition:fill .35s,opacity .35s,background-color .35s}
-@media (prefers-reduced-motion:reduce){.view *,html,body{transition:none}}
+/* html et body changent d'un coup : l'iPhone y lit la couleur de la barre d'état. */
+.view *,.home{transition:fill .35s,opacity .35s,background-color .35s}
+.home{background:var(--sky)}
+@media (prefers-reduced-motion:reduce){.view *,.home{transition:none}}
 #update{position:fixed;z-index:9;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);min-height:52px;border:0;background:var(--signal);color:var(--dark);font:inherit;font-weight:600;text-align:center}
 
 /* Fiche d'un spot, par-dessus la carte */
@@ -471,3 +473,5 @@ body{background:var(--sky)}
 .glow{inset:0;background:linear-gradient(to top,rgb(var(--warm)/.62),rgb(var(--warm)/.28) 34%,rgb(var(--warm)/0) 72%)}
 .halo{margin:0;translate:-50% -50%;border-radius:50%;background:radial-gradient(closest-side,rgb(var(--mist)/.85),rgb(var(--mist)/.35) 45%,rgb(var(--mist)/0))}
 .mist{left:-45%;width:190%;background:radial-gradient(38% 50% at 32% 52%,rgb(var(--mist)/.95),rgb(var(--mist)/.5) 45%,rgb(var(--mist)/0)),radial-gradient(40% 42% at 66% 46%,rgb(var(--mist)/.9),rgb(var(--mist)/.42) 48%,rgb(var(--mist)/0))}
+/* Relit la couleur de la barre d'état (voir tint) */
+.strip{position:fixed;z-index:99;top:0;left:0;right:0;height:14px}
