@@ -295,7 +295,7 @@ export function openJump(id, host, { close } = {}) {
     box.addEventListener("pointerup", lift);
     box.addEventListener("pointercancel", lift);
     // Un glissement qui finit sur un bouton ne l'actionne pas.
-    box.addEventListener("click", event => { if (slid) { slid = false; event.stopImmediatePropagation(); event.preventDefault(); } }, true);
+    box.addEventListener("click", event => { if (slid && event.isTrusted) { slid = false; event.stopImmediatePropagation(); event.preventDefault(); } }, true);
     return { stale() { clear(); later(); } };
   }
   draw();

@@ -479,3 +479,7 @@ body{background:var(--sky)}
 /* Questions guidées : Retour à gauche, Terminer et Suivant à droite */
 .edit .top .back{margin-right:auto}
 .edit .top .stop{padding:0 16px;color:var(--soft)}
+/* Glisser vers la droite : la page s'écarte, ce qu'il y a derrière apparaît */
+.leaving{will-change:transform;box-shadow:0 0 28px rgb(20 4 16/.35)}
+.page.leaving{position:fixed;inset:0;z-index:3;background:var(--sky)}
+.home.behind{will-change:transform}
