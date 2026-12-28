@@ -113,11 +113,11 @@ export function pickJumps(page, done) {
 }
 
 // `id` absent : nouveau saut, gardé seulement après « Enregistrer ».
-export function openJump(id, host, { object, close } = {}) {
+export function openJump(id, host, { close } = {}) {
   const data = load(), fresh = !id;
   const latest = data.jumps.reduce((a, j) => !a || j.number > a.number ? j : a, null);
   let jump = fresh
-    ? { id: `saut-${Date.now().toString(36)}`, number: (latest?.number ?? 0) + 1, date: today(), object,
+    ? { id: `saut-${Date.now().toString(36)}`, number: (latest?.number ?? 0) + 1, date: today(),
         ...Object.fromEntries(FIELDS.filter(f => f.keep && latest?.[f.key]).map(f => [f.key, latest[f.key]])) }
     : data.jumps.find(j => j.id === id);
   let owner = `saut:${jump.id}`;
