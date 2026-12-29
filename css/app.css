@@ -492,3 +492,11 @@ body{background:var(--sky)}
 :root :is(.gears h2,.chiffres small,.gears small,.item h1 small){font-family:"DM Sans",sans-serif;letter-spacing:0}
 /* Assez étroit pour qu'un numéro à trois chiffres reste à gauche du décor */
 :root .scene .list b{font-size:23px}
+/* Position, seulement si on la demande */
+.gps{flex:none}
+.gps button{display:flex;align-items:center;gap:10px;min-height:48px;font-weight:600}
+.gps svg{flex:none;width:22px}
+.gps button[aria-pressed=true] svg{color:var(--signal)}
+.gps button:disabled{opacity:.5}
+.edit .gps p{margin:0 0 6px;color:var(--soft);font-size:15px;line-height:1.35}
+.edit .gps p:empty{display:none}

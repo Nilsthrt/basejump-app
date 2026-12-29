@@ -28,6 +28,7 @@ export function tint(color) {
   // Deux images suffisent à l'iPhone ; plus longtemps, on la verrait.
   requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { mine.remove(); if (strip === mine) strip = null; })));
 }
+const target = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" stroke-width="2"/></svg>';
 export const refused = "Le téléphone n'a pas pu enregistrer.";
 
 export function overlay(host, name, html) {
@@ -41,6 +42,16 @@ export function overlay(host, name, html) {
 }
 
 // Un champ en plein écran, saisie tout en haut : le clavier ne la recouvre jamais.
+// Position du téléphone, seulement quand on la demande. Rend { lat, lon, off } ou un message.
+export const locate = () => new Promise(done => {
+  if (!navigator.geolocation) return done("Position indisponible sur ce téléphone.");
+  navigator.geolocation.getCurrentPosition(p => done({ lat: p.coords.latitude, lon: p.coords.longitude, off: Math.round(p.coords.accuracy) }),
+    error => done(error.code === 1 ? "Position refusée. Autorise-la dans les réglages de l'iPhone, ou écris le lieu." : "Position introuvable ici. Écris le lieu, tu le placeras sur la carte."),
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+});
+export const metres = m => m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${fr(Math.round(m / 100) / 10)} km`;
+const PRECISE = 200; // au-delà, la position aide à chercher mais ne place pas un spot
+
 export function edit(field, jump, jumps, host, done, guide) {
   const value = jump[field.key];
   const control = {
@@ -56,26 +67,49 @@ export function edit(field, jump, jumps, host, done, guide) {
     long: () => `<textarea name="a" maxlength="2000" placeholder="${field.hint ?? ""}">${safe(value ?? "")}</textarea>`,
   }[field.type] ?? (() => `<input name="a" type="text" maxlength="${field.max ?? 120}" autocomplete="off" enterkeyhint="done" placeholder="${field.hint ?? ""}" value="${safe(value ?? "")}">`);
   const { box, end } = overlay(host, "edit", `<form><div class="top">${guide ? `<button type="button" class="back" data-prev>${arrow}Retour</button>` : '<button type="button" data-cancel>Annuler</button>'}${guide && guide.at < guide.of ? '<button type="button" class="stop" data-stop>Terminer</button>' : ""}${field.type === "kind" ? "" : `<button type="submit">${guide && guide.at < guide.of ? "Suivant" : "OK"}</button>`}</div>${guide ? `<div class="steps" role="img" aria-label="Étape ${guide.at} sur ${guide.of}">${Array.from({ length: guide.of }, (_, i) => `<i${i < guide.at ? ' class="on"' : ""}></i>`).join("")}</div>` : ""}
-    <h1>${field.title ?? field.name}</h1>${control()}<p class="wrong" role="alert"></p><div class="quick"></div></form>`);
+    <h1>${field.title ?? field.name}</h1>${control()}${field.type === "place" ? '<div class="gps"><button type="button" data-gps aria-pressed="false">' + target + '<span>Utiliser ma position</span></button><p role="status"></p></div>' : ""}<p class="wrong" role="alert"></p><div class="quick"></div></form>`);
   const form = box.querySelector("form"), quick = box.querySelector(".quick"), wrong = box.querySelector(".wrong");
   const input = form.elements.a;
   input?.setAttribute("aria-label", field.name);
   if (form.elements.b) form.elements.b.setAttribute("aria-label", field.type === "wind" ? "Vent maximum" : "Secondes");
   let stop = false, picked = field.type === "colors" ? [...(value ?? [])] : [];
   const finish = change => { end(); done(change, stop); };
+  // La position part avec le lieu choisi : elle placera ce spot sur la carte s'il est nouveau.
+  const found = () => here && here.off <= PRECISE ? { at: { lat: here.lat, lon: here.lon } } : {};
+  async function gps(button) {
+    const say = box.querySelector(".gps p"), on = !here;
+    here = null;
+    if (on) {
+      button.disabled = true; say.textContent = "Recherche de ta position…";
+      const p = await locate();
+      if (!box.isConnected) return;
+      button.disabled = false;
+      if (typeof p === "string") say.textContent = p;
+      else {
+        here = p;
+        const close = field.near?.(p, jump.object).length;
+        say.textContent = p.off > PRECISE ? `Position trop vague, à ${metres(p.off)} près : elle ne placera pas le spot sur la carte.` : `Position trouvée, à ${metres(p.off)} près. ${close ? "Choisis un spot proche, ou écris un nom : un nouveau spot sera placé ici." : "Écris le nom du spot, il sera placé ici."}`;
+      }
+    } else say.textContent = "";
+    button.setAttribute("aria-pressed", Boolean(here));
+    button.querySelector("span").textContent = here ? "Ne pas utiliser ma position" : "Utiliser ma position";
+    suggest();
+  }
 
   // Propositions : choix rapides, puis ce qui a déjà été écrit dans ce carnet.
-  let offers = [], whole = false;
+  let offers = [], whole = false, here = null;
   function suggest() {
     if (field.type !== "text" && field.type !== "place") return;
     const typed = field.many ? input.value.split(",").pop().trim() : input.value.trim();
     const used = [...jumps].sort((a, b) => b.number - a.number).map(j => j[field.key]).filter(Boolean).flatMap(v => field.many ? v.split(",").map(t => t.trim()) : [v]);
     // Un choix rapide est un texte, ou { name, about } pour ajouter une précision.
     const ready = (typeof field.quick === "function" ? field.quick() : field.quick ?? []).map(q => q.name ? q : { name: q });
-    const names = [...ready, ...[...new Set(used)].filter(u => !ready.some(q => q.name === u) && !field.never?.test(u)).map(name => ({ name }))];
+    // Avec la position : d'abord ce qui est tout près.
+    const near = here && field.near ? field.near(here, jump.object) : [];
+    const names = [...near, ...ready.filter(q => !near.some(n => n.name === q.name)), ...[...new Set(used)].filter(u => ![...near, ...ready].some(q => q.name === u) && !field.never?.test(u)).map(name => ({ name }))];
     whole = names.some(n => plain(n.name) === plain(typed));
     // Sans rien taper, seulement les spots de la catégorie choisie.
-    if (field.type === "place") names.push(...field.known.filter(k => (typed || !jump.object || k.object === jump.object) && !names.some(n => n.name === k.name)));
+    if (field.type === "place" && (typed || !here)) names.push(...field.known.filter(k => (typed || !jump.object || k.object === jump.object) && !names.some(n => n.name === k.name)));
     const has = field.many ? input.value.split(",").map(t => plain(t).trim()) : [];
     const words = plain(typed).split(/[\s,'-]+/).filter(Boolean), same = plain(typed) === plain(value);
     offers = names.filter(n => !has.includes(plain(n.name)) && (same && field.type !== "place" || words.every(w => plain(`${n.name} ${n.about ?? ""}`).split(/[\s,'-]+/).some(p => p.startsWith(w))))).slice(0, 6);
@@ -88,6 +122,7 @@ export function edit(field, jump, jumps, host, done, guide) {
     const b = event.target.closest("button");
     if (!b) return;
     if ("cancel" in b.dataset) end();
+    else if ("gps" in b.dataset) gps(b);
     else if ("prev" in b.dataset) { event.stopPropagation(); end(); guide.back(); }
     else if ("stop" in b.dataset) { stop = true; form.requestSubmit(); }
     else if (b.dataset.kind) finish({ object: b.dataset.kind });
@@ -103,7 +138,7 @@ export function edit(field, jump, jumps, host, done, guide) {
       const offer = offers[b.dataset.offer];
       if (field.type === "place") {
         const spot = field.known.find(k => k.name === offer.name);
-        finish(spot ? { place: spot.name, object: spot.object, height: spot.height ?? undefined } : { place: offer.name });
+        finish({ ...(spot ? { place: spot.name, object: spot.object, height: spot.height ?? undefined } : { place: offer.name }), ...found() });
       } else if (field.many) {
         // Un mot entamé est remplacé, un nom complet est gardé.
         const said = input.value.split(",").map(t => t.trim()).filter(Boolean);
@@ -144,11 +179,11 @@ export function edit(field, jump, jumps, host, done, guide) {
       return finish({ wind: list.length ? [list[0], list.at(-1)] : undefined });
     }
     const spot = field.type === "place" && a !== value && field.known.find(k => plain(k.name) === plain(a));
-    if (spot) return finish({ place: spot.name, object: spot.object, height: spot.height ?? undefined });
+    if (spot) return finish({ place: spot.name, object: spot.object, height: spot.height ?? undefined, ...found() });
     const text = field.many ? a.split(",").map(t => t.trim()).filter(Boolean).join(", ") : a;
     const wrongText = field.check?.(text, jump);
     if (wrongText) return refuse(wrongText);
-    finish({ [field.key]: (field.tidy ? field.tidy(text) : text) || undefined });
+    finish({ [field.key]: (field.tidy ? field.tidy(text) : text) || undefined, ...found() });
   });
   if (field.type !== "date") input?.focus({ preventScroll: true });
 }

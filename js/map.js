@@ -8,7 +8,7 @@ import { detailMap, inZone, DEEPEST } from "./detail.js";
 import { jumpedPlaces, pinPlace, openSpot, spotOwner, about } from "./messpots.js";
 import { mountMedias } from "./medias.js";
 import { openJump } from "./saut.js";
-import { pencil, overlay, edit, safe, day, arrow } from "./champs.js";
+import { locate, pencil, overlay, edit, safe, day, arrow } from "./champs.js";
 
 const CITIES = [["Chamonix", 45.92, 6.87], ["Genève", 46.2, 6.14], ["Interlaken", 46.69, 7.86], ["Zurich", 47.37, 8.54], ["Lyon", 45.76, 4.84], ["Grenoble", 45.19, 5.72], ["Gap", 44.56, 6.08], ["Marseille", 43.3, 5.37], ["Montpellier", 43.61, 3.88], ["Millau", 44.1, 3.08], ["Toulouse", 43.6, 1.44], ["Paris", 48.86, 2.35], ["Le Havre", 49.49, 0.11], ["Milan", 45.46, 9.19], ["Trente", 46.07, 11.12], ["Venise", 45.44, 12.33], ["Rome", 41.9, 12.5], ["Cagliari", 39.22, 9.12], ["Barcelone", 41.39, 2.17], ["Saragosse", 41.65, -0.89], ["Madrid", 40.42, -3.7], ["Alicante", 38.35, -0.48], ["Londres", 51.51, -0.13], ["Munich", 48.14, 11.58], ["Ljubljana", 46.06, 14.51], ["Oslo", 59.91, 10.75], ["Bergen", 60.39, 5.32], ["Stavanger", 58.97, 5.73], ["Ålesund", 62.47, 6.15], ["Narvik", 68.44, 17.43], ["Twin Falls", 42.56, -114.46], ["Salt Lake City", 40.76, -111.89], ["Moab", 38.57, -109.55], ["Denver", 39.74, -104.99], ["San Francisco", 37.77, -122.42], ["Washington", 38.91, -77.04], ["Mexico", 19.43, -99.13], ["Caracas", 10.48, -66.9], ["Le Cap", -33.92, 18.42], ["Dubaï", 25.2, 55.27], ["Moscou", 55.76, 37.62], ["Kuala Lumpur", 3.14, 101.69], ["Sibu", 2.29, 111.83], ["Guiyang", 26.65, 106.63], ["Shanghai", 31.23, 121.47], ["Osaka", 34.69, 135.5], ["Sydney", -33.87, 151.21]];
 const DEG = Math.PI / 180;
@@ -295,9 +295,8 @@ export function spotsMap(root) {
       <p class="links"><button type="button" class="line" data-me>Ma position</button><button type="button" class="line" data-point>Coordonnées</button></p><p class="wrong" role="alert">${message}</p><button type="button" class="keep">Placer ici</button>`;
     const go = (lat, lon) => { fly({ k: 3000000, x: px(lon), y: py(lat) }); };
     sheet.querySelector("[data-me]").onclick = () => {
-      if (!navigator.geolocation) return put(q, "Position indisponible sur ce téléphone.");
       put(q, "Recherche de ta position…");
-      navigator.geolocation.getCurrentPosition(p => { if (placing === q) { put(q); go(p.coords.latitude, p.coords.longitude); } }, () => { if (placing === q) put(q, "Position introuvable ou refusée."); }, { enableHighAccuracy: true, timeout: 15000 });
+      locate().then(p => { if (placing !== q) return; if (typeof p === "string") put(q, p); else { put(q); go(p.lat, p.lon); } });
     };
     sheet.querySelector("[data-point]").onclick = () => edit({ key: "point", name: "Coordonnées", type: "text", max: 600, hint: "44.0817, 3.0226 ou lien Plans", check: text => !text || readPoint(text) ? "" : "Colle deux nombres, comme 44.0817, 3.0226." }, {}, [], page, ({ point }) => { if (point) go(...readPoint(point)); });
     sheet.querySelector(".close").onclick = () => { placing = null; show(null); request(); };

@@ -1,7 +1,7 @@
 // Les spots de Nils : ce qui ne change pas d'un saut à l'autre est noté une fois, puis prérempli.
 import { kinds } from "./sections.js";
 import { load, save } from "./store.js";
-import { safe, plain, arrow, fr, refused, overlay, edit, guide, modify } from "./champs.js";
+import { metres, safe, plain, arrow, fr, refused, overlay, edit, guide, modify } from "./champs.js";
 import { FIELDS } from "./saut.js";
 import { spots as sites } from "./spots.js";
 import { mountMedias, moveMedias, dropMedias } from "./medias.js";
@@ -69,6 +69,19 @@ export function pinPlace(place, lat, lon) {
 }
 export const readPins = list => list.filter(p => typeof p?.place === "string" && Math.abs(p.lat) <= 85 && Math.abs(p.lon) <= 180).map(({ place, lat, lon }) => ({ place, lat, lon }));
 
+// Les spots autour d'une position, du plus proche au plus loin. Ceux de la liste mondiale sont placés à peu près.
+const NEAR = 3000;
+export function nearby({ lat, lon }, object) {
+  const far = p => Math.hypot((p.lat - lat) * 111320, (p.lon - lon) * 111320 * Math.cos(lat * Math.PI / 180));
+  const { pins = [] } = load(), mine = jumpedPlaces().list.filter(p => p.lat != null), kind = p => kinds.find(k => k.letter === p.letter)?.id;
+  return [...mine, ...sites.filter(s => !mine.some(m => m.name === s.name))].filter(p => !object || kind(p) === object)
+    .map(p => ({ name: p.name, m: far(p), rough: !pins.some(q => plain(q.place) === plain(p.name)) })).filter(p => p.m < NEAR).sort((a, b) => a.m - b.m).slice(0, 4).map(p => ({ name: p.name, about: `à ${p.rough ? "environ " : ""}${metres(p.m)}` }));
+}
+// Place un spot qui n'a pas encore d'endroit sur la carte. Un spot déjà placé ne bouge pas.
+export function pinNew(place, at) {
+  if (place && at && !siteOf(place) && !(load().pins ?? []).some(p => plain(p.place) === plain(place))) pinPlace(place, Math.round(at.lat * 1e5) / 1e5, Math.round(at.lon * 1e5) / 1e5);
+}
+
 const fields = () => ["place", "object", ...STAYS.slice(1)].map(k => FIELDS.find(f => f.key === k)).map(f => f.key === "place" ? { ...f, quick: undefined } : f);
 // Ce qui est retenu pour un spot, en une ligne.
 export const about = spot => ["height", "launch", "slider", "pitch", "landing"].filter(k => spot[k] != null).map(k => k === "height" ? `${fr(spot.height)} m` : k === "landing" ? `posé ${spot.landing}` : spot[k]).join(", ");
@@ -96,7 +109,9 @@ function editSpot(host, id, close, start) {
     }
     try { save(data); if (next) followPlace(before, next.place); else forgetPlace(before); return true; } catch { return false; }
   };
-  const apply = change => {
+  let here = null;
+  const apply = ({ at, ...change }) => {
+    if ("place" in change) here = at ?? null;
     // Ce lieu est déjà retenu : on ouvre celui qui existe plutôt que d'en faire deux.
     const twin = change.place && mine().find(s => s.id !== spot.id && plain(s.place) === plain(change.place));
     if (twin && !id && !start) { spot = twin; id = twin.id; return true; }
@@ -105,6 +120,7 @@ function editSpot(host, id, close, start) {
     for (const k in next) if (next[k] === undefined) delete next[k];
     if (!next.place) return true;
     if ((id || start) && !write(next)) return false;
+    if (id || start) pinNew(next.place, here);
     spot = next;
     return true;
   };
@@ -114,7 +130,7 @@ function editSpot(host, id, close, start) {
   const finish = () => {
     if (!spot.place) return close();
     if (!spot.object) return edit(fields()[1], spot, [], host, change => { apply(change); finish(); });
-    if (!id) { if (!write(spot)) return close(refused); id = spot.id; }
+    if (!id) { if (!write(spot)) return close(refused); id = spot.id; pinNew(spot.place, here); }
     review();
   };
   guide(fields(), { ...tools, done: finish, quit: () => close(), ready: () => Boolean(id) });

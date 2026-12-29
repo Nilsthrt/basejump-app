@@ -1,7 +1,7 @@
 // Fiche d'un saut : les données du carnet papier, sous le décor de sa catégorie. Tout se modifie en le touchant.
 import { objects, kinds } from "./sections.js";
 import { tint, tinted, safe, day, today, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
-import { STAYS, presetFor, rememberSpot, spotOffers, readSpots, readPins, followPlace } from "./messpots.js";
+import { STAYS, presetFor, rememberSpot, spotOffers, readSpots, readPins, followPlace, nearby, pinNew } from "./messpots.js";
 import { mountMedias, dropMedias, keepMedias, sweepDrafts, countMedias, allMedias } from "./medias.js";
 import { offers, readItems, asPitch } from "./materiel.js";
 import { load, save } from "./store.js";
@@ -27,7 +27,7 @@ const known = spots.flatMap(s => {
 // Les données du carnet papier. `zone` : place sur la page. L'ordre est celui de la saisie pas à pas.
 export const FIELDS = [
   { key: "number", name: "Saut n°", type: "number" },
-  { key: "place", name: "Lieu", type: "place", known, quick: () => spotOffers(), hint: "Spot ou autre lieu" },
+  { key: "place", name: "Lieu", type: "place", known, quick: () => spotOffers(), near: (here, object) => nearby(here, object), hint: "Spot ou autre lieu" },
   { key: "date", name: "Date", type: "date" },
   { key: "object", name: "Catégorie", type: "kind" },
   { key: "height", name: "Hauteur", zone: "chiffres", type: "metres", show: j => j.height && `${fr(j.height)}<small>m</small>` },
@@ -148,9 +148,10 @@ export function openJump(id, host, { close } = {}) {
   const at = key => FIELDS.findIndex(f => f.key === key);
   const lacks = jump => FIELDS.filter(f => f.type !== "kind" && jump[f.key] == null), missing = () => lacks(jump);
   const blank = { ...jump }; // le saut avant toute réponse
-  let swiper = null, auto = {};
+  let swiper = null, auto = {}, here = null;
 
-  function apply(change) {
+  function apply({ at: spotAt, ...change }) {
+    if ("place" in change) here = spotAt ?? null;
     // Lieu changé pendant la création : ce que l'ancien spot avait rempli tout seul s'en va avec lui.
     if (fresh && "place" in change && change.place !== jump.place) for (const k in auto) if (jump[k] === auto[k] && !(k in change)) change = { ...change, [k]: undefined };
     // Un spot retenu remplit le saut. Sur un saut déjà noté, il ne complète que ce qui manque.
@@ -160,7 +161,7 @@ export function openJump(id, host, { close } = {}) {
     if (fresh && "place" in change && change.place !== jump.place) auto = Object.fromEntries(Object.entries(change).filter(([k, v]) => k !== "place" && k !== "object" && v !== undefined));
     const next = { ...jump, ...change };
     for (const k in next) if (next[k] === undefined) delete next[k];
-    if (!fresh) { const before = jump.place; if (!store(next)) return false; followPlace(before, next.place); }
+    if (!fresh) { const before = jump.place; if (!store(next)) return false; followPlace(before, next.place); pinNew(next.place, here); }
     jump = next; sure = false;
     return touched = true;
   }
@@ -224,7 +225,7 @@ export function openJump(id, host, { close } = {}) {
     else if ("save" in b.dataset) {
       const wanted = jump.place && (keep ?? !presetFor(jump.place));
       if (!store(jump)) draw(refused);
-      else { if (wanted) rememberSpot(jump); keepMedias(owner); leave(true); }
+      else { if (wanted) rememberSpot(jump); pinNew(jump.place, here); keepMedias(owner); leave(true); }
     }
     else if (fresh && touched && !sure) { sure = true; draw("Saut non enregistré. Touche encore Retour pour l'abandonner."); if (!jump.object) leave(); }
     else leave();
