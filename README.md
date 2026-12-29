@@ -17,6 +17,7 @@ Application BASE jump pour iPhone. Site statique, sans compilation, publié par 
 - `js/sauvegarde.js` : copie automatique du carnet dans un dépôt GitHub privé
 - `js/retour.js` : glisser vers la droite pour revenir en arrière
 - `js/ouverture.js` : le lever du jour à l'ouverture de l'app
+- `fonts/` : Carnet (tirée de Lora) pour les titres, DM Sans pour les textes, licences OFL
 - `js/medias.js` : photos et vidéos d'un saut ou d'un spot, gardées sur le téléphone (IndexedDB)
 - `js/detail.js` : carte détaillée de la France à l'Autriche (OpenStreetMap par OpenFreeMap, relief Terrain Tiles), dessinée aux couleurs de l'app
 - `js/search.js` : les jumelles (recherche d'un saut)

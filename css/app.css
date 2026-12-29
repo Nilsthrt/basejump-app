@@ -1,9 +1,12 @@
+/* Carnet (tirée de Lora) pour les titres et les chiffres, DM Sans pour le reste. Dans l'app, donc sans réseau. */
+@font-face{font-family:Carnet;src:url(../fonts/carnet.woff) format("woff");font-weight:400 700;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(../fonts/dm-sans.woff) format("woff");font-weight:400 800;font-display:swap}
 :root{color-scheme:light;--sky:#ffd9a0;--ink:#3a1230;--soft:#6b3a4a;--rock:#3a1230;--hills:#ffb469;--disc:#ffb469;--signal:#f4633a;--dark:#3a1230}
 [data-mode=nuit]{color-scheme:dark;--sky:#3a1230;--ink:#ffd9a0;--soft:#d9ab8c;--rock:#260a20;--hills:#54203f;--disc:#ffd9a0}
 *{box-sizing:border-box}
 html{height:100%;overflow:hidden;background:var(--sky);-webkit-text-size-adjust:100%}
 /* Écran fixe : rien ne défile, dans aucun sens */
-body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--ink);font:17px/1.45 "DM Sans",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;text-align:left;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -483,3 +486,7 @@ body{background:var(--sky)}
 .leaving{will-change:transform;box-shadow:0 0 28px rgb(20 4 16/.35)}
 .page.leaving{position:fixed;inset:0;z-index:3;background:var(--sky)}
 .home.behind{will-change:transform}
+/* Titres et chiffres en Carnet */
+:root :is(h1,h2,.home h1 button,#menu b,.list b,.scene .list b,.types button,.saut .spot,.chiffres b,.totals b,.choice b,.names b,.gears b,.pitches b,.pitches [aria-pressed=true] b,.spotlist .rows b,.mine-list b,.pack,.kinds button,.profile .value,.results b){font-family:Carnet,Georgia,serif;letter-spacing:-.01em}
+:root .home h1 button{letter-spacing:0}
+:root :is(.gears h2,.chiffres small,.gears small,.item h1 small){font-family:"DM Sans",sans-serif;letter-spacing:0}
