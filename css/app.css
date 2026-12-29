@@ -500,3 +500,34 @@ body{background:var(--sky)}
 .gps button:disabled{opacity:.5}
 .edit .gps p{margin:0 0 6px;color:var(--soft);font-size:15px;line-height:1.35}
 .edit .gps p:empty{display:none}
+/* Spots partagés (version d'essai) */
+.which button{padding:0 7px}
+.flow{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding-bottom:16px}
+.commu h1{margin:8px 0 6px}
+.commu h2{margin:20px 0 8px;font-size:20px;line-height:1.2}
+.commu .soft{color:var(--soft);font-size:15px;line-height:1.4}
+.commu .pills+.soft{margin-top:10px}
+.commu .trial{margin-top:20px;font-size:13px}
+.top .go{min-width:64px;padding:0 18px;background:var(--ink);color:var(--sky);text-align:center}
+.way{display:block;width:100%;margin-top:12px;padding:14px 16px;border:2px solid var(--ink)}
+.way b,.way span{display:block}
+.way b{font-size:18px}
+.way span{font-size:15px;opacity:.85}
+.way[aria-pressed=true]{background:var(--ink);color:var(--sky)}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.pills>*{min-height:44px;max-width:100%;display:flex;align-items:center;padding:0 12px;border:2px solid var(--ink);font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.pills li{min-height:38px}
+.pills small{margin-left:8px;font-size:inherit;font-weight:800}
+.pills>:is([aria-pressed=true],.on){background:var(--ink);color:var(--sky)}
+.pills .plus{border-style:dashed;border-color:var(--soft);color:var(--soft)}
+.words{display:block;width:100%;min-height:72px;padding:12px;border:2px solid var(--ink);line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.words span{color:var(--soft)}
+.commu .alert{margin-top:14px;padding:10px 12px;background:var(--signal);color:var(--dark);font-size:14px;font-weight:600;line-height:1.35}
+.level{display:flex;align-items:center;gap:10px;min-height:28px;font-size:15px}
+.level b{width:118px;font-weight:600}
+.level i{flex:1;height:8px;background:linear-gradient(var(--signal),var(--signal)) 0/var(--v) 100% no-repeat var(--hills)}
+.level span{width:18px;color:var(--soft);text-align:right}
+.word{padding:11px 0;border-top:1px solid var(--ink);font-size:15px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.word p{display:flex;justify-content:space-between;gap:12px;color:var(--soft);font-size:13px}
+.lines button{display:block;width:100%;min-height:48px;border-bottom:1px solid var(--ink);font-weight:600}
+.sheet .infos+.note{margin-top:0;color:var(--soft);font-size:13px}

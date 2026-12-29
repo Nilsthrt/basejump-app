@@ -5,6 +5,7 @@ import { metres, safe, plain, arrow, fr, refused, overlay, edit, guide, modify }
 import { FIELDS } from "./saut.js";
 import { spots as sites } from "./spots.js";
 import { mountMedias, moveMedias, dropMedias } from "./medias.js";
+import { moveShare } from "./communaute.js";
 
 // Le vent, l'ouverture, les amis, la date et la description restent propres à chaque saut.
 export const STAYS = ["object", "height", "time", "launch", "slider", "pitch", "gear", "extras", "suit", "landing"];
@@ -20,7 +21,7 @@ export function followPlace(from, to) {
   if (!from) return;
   const old = spotOwner(from), { jumps, spots = [] } = load();
   if (to && spotOwner(to) === old || [...jumps, ...spots].some(j => j.place && spotOwner(j.place) === old)) return;
-  if (to) moveMedias(old, spotOwner(to));
+  if (to) { moveMedias(old, spotOwner(to)); moveShare(old, spotOwner(to)); }
 }
 function forgetPlace(place) {
   const { jumps, spots = [] } = load();
