@@ -531,3 +531,5 @@ body{background:var(--sky)}
 .word p{display:flex;justify-content:space-between;gap:12px;color:var(--soft);font-size:13px}
 .lines button{display:block;width:100%;min-height:48px;border-bottom:1px solid var(--ink);font-weight:600}
 .sheet .infos+.note{margin-top:0;color:var(--soft);font-size:13px}
+.commu .like{margin-top:8px;color:var(--soft);font-size:14px;opacity:.8}
+.words span{opacity:.8}

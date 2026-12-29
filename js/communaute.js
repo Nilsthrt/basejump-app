@@ -8,9 +8,9 @@ const KEY = "basejump:partage";
 const LEVELS = ["Premiers sauts", "Intermédiaire", "Confirmé", "Expert"];
 const TIMES = ["Moins de 30 min", "30 min à 1 h", "1 h et plus"];
 const GROUPS = [
-  { key: "access", title: "Accès", of: [...TIMES, "Sentier facile", "Corde utile", "Bateau"] },
-  { key: "gear", title: "Matériel et départ", of: ["PCA", "Static line", "Extracteur à la main", "Extracteur rangé", "Glisseur bas", "Glisseur haut"] },
-  { key: "watch", title: "À surveiller", of: ["Vent rabattant", "Posé étroit", "Câbles", "Rivière", "Relief proche"] },
+  { key: "access", title: "Accès", of: [...TIMES, "Sentier facile", "Corde utile", "Bateau"], like: "Parking à 10 min" },
+  { key: "gear", title: "Matériel et départ", of: ["PCA", "Static line", "Extracteur à la main", "Extracteur rangé", "Glisseur bas", "Glisseur haut"], like: "Pitch 44" },
+  { key: "watch", title: "À surveiller", of: ["Vent rabattant", "Posé étroit", "Câbles", "Rivière", "Relief proche"], like: "Bétail au posé" },
 ];
 const SHOWS = { point: "Point exact", zone: "Zone de 2 km", name: "Nom seulement" };
 const TRIAL = "Version d'essai : rien n'est envoyé.";
@@ -122,8 +122,8 @@ function advise(host, d, sent, signed = true) {
   let wrong = "";
   sheetPage(host, () => `${top("Retour", "Publier")}<div class="flow"><h1>Tes conseils</h1><p class="soft">Touche ce qui convient, ou ajoute le tien. Seulement ce que tu as vérifié toi-même.</p>
     <h2>Niveau conseillé</h2><div class="pills">${LEVELS.map(l => pill(l, d.level === l, `data-level="${l}"`)).join("")}</div>
-    ${GROUPS.map(g => `<h2>${g.title}</h2><div class="pills">${[...g.of, ...extra[g.key]].map(t => pill(t, d[g.key].includes(t), `data-group="${g.key}" data-tag="${safe(t)}"`)).join("")}<button type="button" class="plus" data-add="${g.key}">+ Ajouter</button></div>`).join("")}
-    <h2>Commentaire</h2><button type="button" class="words" data-text="1">${d.text ? safe(d.text) : "<span>Écrire un commentaire</span>"}</button>
+    ${GROUPS.map(g => `<h2>${g.title}</h2><div class="pills">${[...g.of, ...extra[g.key]].map(t => pill(t, d[g.key].includes(t), `data-group="${g.key}" data-tag="${safe(t)}"`)).join("")}<button type="button" class="plus" data-add="${g.key}">+ Ajouter</button></div><p class="like">Exemple à ajouter : ${g.like}</p>`).join("")}
+    <h2>Commentaire</h2><button type="button" class="words" data-text="1">${d.text ? safe(d.text) : "<span>Exemple : vent dans le dos l'après-midi, mieux le matin.</span>"}</button>
     ${signed ? "" : signer(d)}<p class="wrong" role="alert">${wrong}</p><p class="soft trial">${TRIAL}</p></div>`,
   (data, page) => {
     if (data.back) return page.end();
@@ -134,14 +134,14 @@ function advise(host, d, sent, signed = true) {
       const has = d[data.group].includes(data.tag);
       // Un seul temps de marche à la fois.
       d[data.group] = has ? d[data.group].filter(t => t !== data.tag) : [...d[data.group].filter(t => !(TIMES.includes(data.tag) && TIMES.includes(t))), data.tag];
-    } else if (data.add) return edit({ key: "tag", name: GROUPS.find(g => g.key === data.add).title, type: "text", max: 30, hint: "En quelques mots" }, {}, [], host, ({ tag }) => {
+    } else if (data.add) return edit({ key: "tag", name: GROUPS.find(g => g.key === data.add).title, type: "text", max: 30, hint: `Exemple : ${GROUPS.find(g => g.key === data.add).like}` }, {}, [], host, ({ tag }) => {
       if (!tag) return;
       const g = GROUPS.find(o => o.key === data.add), same = [...g.of, ...extra[g.key]].find(t => t.toLowerCase() === tag.toLowerCase()) ?? tag;
       if (!g.of.includes(same) && !extra[g.key].includes(same)) extra[g.key].push(same);
       if (!d[g.key].includes(same)) d[g.key] = [...d[g.key], same];
       page.paint();
     });
-    else if (data.text) return edit({ key: "text", name: "Commentaire", type: "long", hint: "Un repère, un piège, le bon moment de la journée…" }, d, [], host, ({ text }) => { d.text = text ?? ""; page.paint(); });
+    else if (data.text) return edit({ key: "text", name: "Commentaire", type: "long", hint: "Exemple : vent dans le dos l'après-midi, mieux le matin." }, d, [], host, ({ text }) => { d.text = text ?? ""; page.paint(); });
     page.paint();
   });
 }
