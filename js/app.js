@@ -69,8 +69,27 @@ function jumpList(section) {
   return `${count}<ol class="list">${items}</ol>`;
 }
 
-// `from` : la page qui a ouvert la recherche, pour y revenir.
-function open(section, back = 0, from = null) {
+// À l'ouverture d'une lettre, la page descend seule jusqu'au dernier saut, et le bonhomme saute avec elle.
+// Le moindre toucher l'arrête : c'est de nouveau le doigt qui mène.
+function descend(el) {
+  const end = () => el.scrollHeight - el.clientHeight;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.scrollTop = end(); return; }
+  const wait = 350, time = 2000;
+  let begin = 0, live = true;
+  const stop = () => { live = false; for (const n of ["pointerdown", "touchstart", "wheel", "keydown"]) removeEventListener(n, stop, true); };
+  for (const n of ["pointerdown", "touchstart", "wheel", "keydown"]) addEventListener(n, stop, { capture: true, passive: true });
+  const step = now => {
+    if (!live || !el.isConnected) return stop();
+    begin ||= now;
+    const t = Math.min(1, Math.max(0, (now - begin - wait) / time));
+    el.scrollTop = end() * (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+    t < 1 ? requestAnimationFrame(step) : stop();
+  };
+  requestAnimationFrame(step);
+}
+
+// `back` : hauteur à retrouver quand la page est redessinée. `from` : la page qui a ouvert la recherche, pour y revenir.
+function open(section, back = null, from = null) {
   const isObject = objects.includes(section), book = isObject || section.id === "sauts";
   const scene = scenes[section.id];
   const list = jumpList(section);
@@ -95,8 +114,9 @@ function open(section, back = 0, from = null) {
   home.hidden = true;
   page.hidden = false;
   const strip = page.querySelector(".fall, .book > .list");
-  if (strip) strip.scrollTop = back;
+  if (strip) strip.scrollTop = back ?? 0;
   startJumper?.();
+  if (scene && strip && back === null) descend(strip);
   if (book) {
     // Rien n'a changé : on garde la page telle quelle, bonhomme compris.
     const again = changed => { if (changed) open(section, strip?.scrollTop ?? 0); };

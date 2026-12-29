@@ -490,3 +490,5 @@ body{background:var(--sky)}
 :root :is(h1,h2,.home h1 button,#menu b,.list b,.scene .list b,.types button,.saut .spot,.chiffres b,.totals b,.choice b,.names b,.gears b,.pitches b,.pitches [aria-pressed=true] b,.spotlist .rows b,.mine-list b,.pack,.kinds button,.profile .value,.results b){font-family:Carnet,Georgia,serif;letter-spacing:-.01em}
 :root .home h1 button{letter-spacing:0}
 :root :is(.gears h2,.chiffres small,.gears small,.item h1 small){font-family:"DM Sans",sans-serif;letter-spacing:0}
+/* Assez étroit pour qu'un numéro à trois chiffres reste à gauche du décor */
+:root .scene .list b{font-size:23px}
