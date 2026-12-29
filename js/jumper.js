@@ -8,15 +8,15 @@ const SIZE = 0.377;
 const TOP = 232;       // haut du dessin dans ses propres unités
 const OPEN = 0.5;      // il ouvre sa voile
 const TOUCH = 0.985;   // il touche le sol
-// Le saut, en temps réel : l'élan le lance vers le haut et vers l'avant, puis la gravité le reprend
+// Le saut, en temps réel : l'élan le lance vers l'avant, sans remonter, puis la gravité le prend
 // et l'air le retient de plus en plus.
 const DRAG = 0.9;      // secondes pour approcher sa vitesse maximale
-const KICK = 0.42;     // force de l'impulsion vers le haut, en part de cette vitesse
+const KICK = 0.08;     // force de l'impulsion vers le haut, en part de cette vitesse
 const FALL = 1.4;      // secondes entre l'impulsion et la main à l'extracteur
 const DEPLOY = 1700;   // millisecondes, de la main à l'extracteur jusqu'à la voile ouverte
 const PUSH = 430;      // millisecondes pour fléchir et pousser
 const HEIGHT = 0.64;   // part de la descente faite quand la voile vole
-const GLIDE = 0.43;    // vitesse sous voile, en part de la vitesse maximale de chute
+const GLIDE = 0.5;     // vitesse sous voile, en part de la vitesse maximale de chute
 const speedAt = t => 1 - (1 + KICK) * Math.exp(-t / DRAG);
 const fallen = t => t - DRAG * (1 + KICK) * (1 - Math.exp(-t / DRAG));
 const DROP = fallen(FALL);
@@ -92,18 +92,20 @@ function body({ turn, prone, arms, firm = 0 }) {
     const lying = n < 0 ? [[-9, 48, -1], [-11, 59, -18], [-11, 60, -19]] : [[9, 47, 13], [11, 63, 1], [11, 64, 0]];
     return joints([[n * 5, mix(24, 32, k), mix(0, 3, k)], ...poseAt(poseAt(hang, lying, k), [[n * 6, 44, 0], [n * 6, 63, -3], [n * 6, 65, 2]], firm)], 9.5);
   };
-  const far = turn < 0 ? 1 : -1;
+  const far = sin < 0 ? 1 : -1;
   const pack = flat([0, mix(6.5, 16.5, k), -9.5]), long = mix(25, 27, k), tilt = Math.atan2(sb * -sin, cb) * 180 / Math.PI;
   const wide = mix(13, 12, side);
   const hip = flat([0, mix(20, 30, k), mix(0, 2, k)]), belly = flat([0, mix(10, 16, k), mix(0, 8, k)]);
   const head = flat([0, mix(-19, -16, k), mix(4, -6, k)]), eye = mix(13, 8.5, side);
   const strap = [[-6, -5, 0], [-6, 14, 0], [6, 14, 0], [6, -5, 0]].map(flat).map(at).join("L");
-  return `${arm(far)}${leg(far)}
-    <rect x="${n1(-wide / 2)}" y="${n1(-long / 2)}" width="${n1(wide)}" height="${n1(long)}" rx="5" fill="var(--suit)" transform="translate(${at(pack)}) rotate(${n1(tilt)})"/>
+  // De dos, le sac passe devant lui et la visière disparaît.
+  const behind = cos < -0.3 && k < 0.5;
+  const bag = `<rect x="${n1(-wide / 2)}" y="${n1(-long / 2)}" width="${n1(wide)}" height="${n1(long)}" rx="5" fill="var(--suit)" transform="translate(${at(pack)}) rotate(${n1(tilt)})"/>`;
+  return `${arm(far)}${leg(far)}${behind ? "" : bag}
     <path d="M0 0Q${at(belly)} ${at(hip)}" fill="none" stroke="currentColor" stroke-width="${n1(mix(20, 16.5, Math.max(side, k)))}" stroke-linecap="round"/>
-    <path d="M${strap}" fill="none" stroke="var(--suit)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="${n1(clamp(1 - side * 1.8) * (1 - k))}"/>
-    ${leg(-far)}${arm(-far)}<circle cx="${n1(head[0])}" cy="${n1(head[1])}" r="10" fill="currentColor"/>
-    <rect x="${n1(head[0] - 5.2 * sin - eye / 2)}" y="${n1(head[1] - 2)}" width="${n1(eye)}" height="5" rx="${n1(2.5 * Math.abs(cos))}" fill="var(--visor)"/>`;
+    <path d="M${strap}" fill="none" stroke="var(--suit)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="${n1(cos < 0 ? 0 : clamp(1 - side * 1.8) * (1 - k))}"/>
+    ${behind ? bag : ""}${leg(-far)}${arm(-far)}<circle cx="${n1(head[0])}" cy="${n1(head[1])}" r="10" fill="currentColor"/>
+    <rect x="${n1(head[0] - 5.2 * sin - eye / 2)}" y="${n1(head[1] - 2)}" width="${n1(eye)}" height="5" rx="${n1(2.5 * Math.abs(cos))}" fill="var(--visor)" opacity="${n1(clamp((cos + 0.75) * 3))}"/>`;
 }
 // Position à l'écran d'un point du corps.
 function spotOn(point, turn, prone) {
@@ -162,7 +164,7 @@ const SPEED = [[8, 8, -14], [30, -4, -42], [53, 4, -22], [75, 2, -52], [98, 6, -
 function opening(t, facing, moment = 1) {
   const during = (from, to) => smooth((t - from) / (to - from));
   // Il quitte le bord penché, jambes tendues et bras lancés, puis l'air le couche peu à peu à plat ventre.
-  const off = 1 - smooth((moment - 0.2) / 0.5), lying = mix(0.3, 1, smooth((moment - 0.16) / 0.62)), firm = 1 - smooth((moment - 0.12) / 0.45);
+  const off = 1 - smooth((moment - 0.2) / 0.5), lying = mix(0.46, 1, smooth((moment - 0.06) / 0.6)), firm = 1 - smooth((moment - 0.12) / 0.45);
   // 1. bras gauche devant, main droite à l'extracteur ; 2. lancer ; 3. retour ; 4. bras levés sous voile.
   let left = poseAt(ARMS.left.box, ARMS.left.reach, during(0, 0.15) * (1 - during(0.42, 0.56)));
   let right = poseAt(ARMS.right.box, ARMS.right.grab, during(0, 0.15));
@@ -209,7 +211,7 @@ function opening(t, facing, moment = 1) {
 // L'élan, de profil vers la gauche, les pieds au bord : il fléchit, bras en arrière, puis se penche et pousse.
 function takeoff(u) {
   // La poussée est de plus en plus vive : il quitte le sol à pleine vitesse, sur la pointe des pieds.
-  const kick = Math.max(0, (u - 0.56) / 0.44) ** 2, bent = smooth(u / 0.48) * (1 - kick), over = 0.48 * mix(smooth((u - 0.25) / 0.6), 1, kick);
+  const kick = Math.max(0, (u - 0.56) / 0.44) ** 2, bent = smooth(u / 0.48) * (1 - kick), over = 0.7 * mix(smooth((u - 0.25) / 0.6), 1, kick);
   const reach = 41 - 15 * bent, lean = over - 0.2 * bent, back = over + 0.6 * bent + 0.05 * (1 - u), sole = 95 - 6 * kick;
   const hip = [51 - reach * Math.sin(lean), sole - reach * Math.cos(lean)];
   const chest = [hip[0] - 25 * Math.sin(back), hip[1] - 25 * Math.cos(back)];
@@ -353,7 +355,7 @@ export function addJumper(art, spot, scroller, hold = 0) {
           pace = speed;
           keepGoing();
         } else if (p < aim) {
-          const gap = aim - p, step = Math.min(gap, Math.max(gap * (1 - Math.exp(-passed / 70)), passed / 4000), 0.185 * dt);
+          const gap = aim - p, step = Math.min(gap, Math.max(gap * (1 - Math.exp(-passed / 70)), passed / 4000), (spot.loop ? 0.162 : 0.185) * dt);
           p = gap < 0.001 ? aim : p + step;
           keepGoing();
         } else if (p === OPEN && opened < 1) { pace = Math.min(1, pace + dt * 2); opened = Math.min(1, opened + passed / DEPLOY * pace); keepGoing(); }
@@ -384,10 +386,10 @@ export function addJumper(art, spot, scroller, hold = 0) {
         line = `M${n1(goal.x - 9)} ${n1(goal.feet + 1.5)}H${n1(goal.x + 72)}`;
       } else if (opened < 1) {
         name = "air";
-        const moment = clamp(p / OPEN), edge = start.x - 9.3 * flip;
+        const moment = clamp(p / OPEN), edge = start.x - 12.6 * flip;
         // L'élan l'éloigne du bord, de moins en moins vite.
-        x = mix(edge, spot.lane, 1 - (1 - moment) ** 2.8) + ((spot.end ?? spot.lane) - spot.lane) * moment ** 2;
-        y = start.y - 1 + (pull - start.y) * fallen(moment * FALL) / DROP + (height - pull) * braked(opened) / BRAKED[100];
+        x = mix(edge, spot.lane, 1 - (1 - moment) ** 3) + ((spot.end ?? spot.lane) - spot.lane) * moment ** 2;
+        y = start.y - 1.5 * (1 - moment) + (pull - start.y) * fallen(moment * FALL) / DROP + (height - pull) * braked(opened) / BRAKED[100];
         if (!calm.matches) { clock += dt; keepGoing(); }
         const wobble = calm.matches ? 0 : 3 * Math.sin(clock * 2.6) * (1 - smooth(opened * 4)) * smooth((moment - 0.3) / 0.5);
         pose.air.innerHTML = `<g transform="rotate(${n1(wobble)})">${opening(opened, flip, moment)}</g>`;
@@ -396,15 +398,19 @@ export function addJumper(art, spot, scroller, hold = 0) {
         const g = clamp((p - OPEN) / (TOUCH - OPEN));
         if (!calm.matches) { clock += dt; keepGoing(); }
         // Bras droit enfoncé, la voile s'incline et tourne ; bras relevé en sortie de virage.
-        const turn = smooth((g - 0.03) / 0.55), pulled = smooth(g / 0.12) * (1 - smooth((g - 0.46) / 0.16));
+        // `loop` : un 360. Il s'écarte vers la droite, passe de dos, revient face aux numéros et finit tout droit.
+        // Il avance toujours dans le sens où il regarde.
+        const LOOP = 0.72, wheel = spot.loop ? clamp(g / LOOP) : 0, angle = wheel * 1.5 * Math.PI;
+        const turn = spot.loop ? -3 * wheel : smooth((g - 0.03) / 0.55), pulled = spot.loop ? smooth(g / 0.12) * (1 - smooth((g - LOOP + 0.12) / 0.16)) : smooth(g / 0.12) * (1 - smooth((g - 0.46) / 0.16));
         // Juste avant le sol, les deux bras descendent ensemble : il freine.
         const flare = smooth((g - 0.8) / 0.17);
-        const roll = -15 * pulled + 3 * Math.sin(clock * 1.25) * (1 - smooth((g - 0.6) / 0.2)) * smooth(g / 0.06);
-        x = mix(spot.end ?? spot.lane, touch.x, smooth((g - 0.06) / 0.94));
+        const roll = (spot.loop ? 17 * Math.cos(angle) : -15) * pulled + 3 * Math.sin(clock * 1.25) * (1 - smooth((g - 0.6) / 0.2)) * smooth(g / 0.06);
+        const from = spot.end ?? spot.lane, wide = Math.min(22, Math.max(13, (from - touch.x) * 0.7));
+        x = !spot.loop ? mix(from, touch.x, smooth((g - 0.06) / 0.94)) : g < LOOP ? from + wide * (1 - Math.cos(angle)) : mix(from + wide, touch.x, (g - LOOP) / (1 - LOOP));
         // La descente ralentit au freinage.
         const slow = g < 0.8 ? g * 1.12 : 0.896 + 0.104 * (1 - (1 - (g - 0.8) / 0.2) ** 2);
         y = mix(height, touch.y, slow);
-        pose.sail.innerHTML = `<g transform="rotate(${n1(roll)} 0 -120) translate(-2 -23)">${flight({ turn, right: Math.max(0.85 * pulled, flare), left: flare })}</g>`;
+        pose.sail.innerHTML = `<g transform="rotate(${n1(roll)} 0 -120) translate(-2 -23)">${flight({ turn, right: Math.max(spot.loop ? 0 : 0.85 * pulled, flare), left: Math.max(spot.loop ? 0.85 * pulled : 0, flare) })}</g>`;
       }
       if (mode === "sink") {
         y += 110 * time + 360 * time * time;
