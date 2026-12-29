@@ -45,6 +45,9 @@ export async function allMedias() {
   return all.length ? `${words(all)}, ${mo < 1000 ? `${Math.max(1, Math.round(mo))} Mo` : `${(mo / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Go`}` : "";
 }
 
+// Le fichier entier d'une photo, pour l'afficher en grand dans une page.
+export const cover = id => work("readonly", (_, files) => files.get(id)).catch(() => null);
+
 // --- Préparer un fichier choisi
 const wait = (target, good, ms) => new Promise((done, fail) => {
   const timer = setTimeout(() => fail(new Error("trop long")), ms);
@@ -94,7 +97,7 @@ const strips = new Set(), busy = new Map();
 const refresh = owner => { for (const s of strips) if (!s.el.isConnected) strips.delete(s); else if (s.owner === owner) s.draw(); };
 
 // `draft` : saut pas encore enregistré. `changed` : prévenir la page qu'il y a du nouveau.
-export function mountMedias(el, owner, host, { draft = false, changed } = {}) {
+export function mountMedias(el, owner, host, { draft = false, changed, drawn } = {}) {
   let message = "";
   const draw = () => {
     const all = known.get(owner) ?? [], left = busy.get(owner), most = 4;
@@ -103,6 +106,7 @@ export function mountMedias(el, owner, host, { draft = false, changed } = {}) {
       const more = i === most - 1 && all.length > most ? all.length - most + 1 : 0;
       return `<button type="button" data-at="${i}" aria-label="${m.video ? "Vidéo" : "Photo"} ${i + 1} sur ${all.length}"${m.thumb ? ` style="background-image:url(${m.thumb})"` : ""}>${more ? `<b>+${more}</b>` : m.video ? play : ""}</button>`;
     }).join("") + (left ? `<span role="status">${all.length ? "…" : "Ajout en cours…"}</span>` : `<label aria-label="Ajouter des photos ou vidéos">${all.length ? "+" : "Ajouter des photos ou vidéos"}<input type="file" accept="image/*,video/*" multiple></label>`) + (message ? `<p role="alert">${message}</p>` : "");
+    drawn?.(all);
   };
   for (const s of strips) if (!s.el.isConnected) strips.delete(s);
   strips.add({ el, owner, draw });

@@ -3,6 +3,7 @@
 import { load, save } from "./store.js";
 import { views, miniArt } from "./dessins.js";
 import { stage } from "./trois.js";
+import { openMarket, tagIcon } from "./occasion.js";
 import { COLORS, safe, plain, day, arrow, fr, refused, overlay, guide, modify, shown } from "./champs.js";
 
 const NAME = { key: "name", name: "Nom", type: "text" };
@@ -87,13 +88,32 @@ const gadget = name => /casque|helmet/.test(plain(name)) ? helmet : /gopro|cam|i
 const picture = ({ box, art }, name) => `<svg class="${name}" viewBox="${box}" aria-hidden="true">${art}</svg>`;
 const drawing = (item, name = "gear-art") => miniArt(item) ? picture(miniArt(item), name) : `<svg class="${name}" viewBox="0 0 200 170" aria-hidden="true">${{ rig: () => canopy(item.colors), pilot: () => pilot(item.colors), suit: () => suit, other: () => gadget(item.name) }[item.type]()}</svg>`;
 
+// Pour les annonces d'occasion : les dessins d'un matériel, ce que l'app sait de lui, et ce que l'on possède.
+export function portraits(kind, colors = [], art, name, title) {
+  if (kind === "pilot") return [["Pitch", `<svg class="${name}" viewBox="0 0 200 170" aria-hidden="true">${pilot(colors.length ? colors : undefined)}</svg>`]];
+  if (kind === "other") return [["Photo", `<svg class="${name}" viewBox="0 0 200 170" aria-hidden="true">${gadget(title)}</svg>`]];
+  const all = views({ art, colors }, canopy(colors)), sail = all.filter(([t]) => ["Voile", "Dessus"].includes(t)), pack = all.filter(v => !sail.includes(v));
+  return (kind === "set" ? all : kind === "canopy" ? sail : pack).map(([t, v]) => [t, picture(v, name)]);
+}
+export function history(id, kind) {
+  const item = items().find(i => i.id === id);
+  if (!item) return null;
+  const jumps = kind === "canopy" || kind === "container" ? usedPart(item, kind) : used(item);
+  return { count: jumps.length, last: jumps.filter(j => j.date).map(j => j.date).sort().at(-1), incidents: jumps.filter(j => j.incident).length };
+}
+export const ownGear = () => items().filter(label).map(i => ({ ...i, name: label(i) }));
+
 const times = n => n ? `${n} saut${n > 1 ? "s" : ""}` : "Aucun saut";
 
 export function gearScreen(root) {
   const page = root.closest(".page"), add = document.createElement("button");
   add.type = "button"; add.className = "add"; add.textContent = "+"; add.setAttribute("aria-label", "Ajouter du matériel");
   add.onclick = () => openItem(null, page, show);
-  page.querySelector(".back").after(add);
+  // Une petite étiquette mène au matériel d'occasion.
+  const tag = document.createElement("button");
+  tag.type = "button"; tag.className = "trash market-tag"; tag.innerHTML = tagIcon; tag.setAttribute("aria-label", "Matériel d'occasion");
+  tag.onclick = () => openMarket(page);
+  page.querySelector(".back").after(tag, add);
   function show() {
     // Les pitchs se voient dans l'équipement, pas à part.
     const all = items().filter(i => i.type !== "pilot"), top = root.querySelector(".gears")?.scrollTop ?? 0;

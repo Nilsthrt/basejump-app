@@ -41,7 +41,7 @@ function read() {
 }
 const write = change => { try { const data = read(); change(data); localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { return false; } };
 const month = () => new Date().toISOString().slice(0, 7);
-const when = iso => new Intl.DateTimeFormat("fr-FR", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}-01`));
+export const when = iso => new Intl.DateTimeFormat("fr-FR", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}-01`));
 
 export const shareOf = q => read().spots[spotOwner(q.name)];
 export const shareText = q => { const s = shareOf(q); return s ? `Partagé : ${SHOWS[s.show].toLowerCase()}` : "Partager ce spot"; };
@@ -67,18 +67,20 @@ export function sharedPlaces(list) {
   return [...EXAMPLES.map(e => ({ ...e, jumps: [], all: [...(data.notes[e.id] ? [{ ...data.notes[e.id], who: data.notes[e.id].who || "Anonyme", me: true }] : []), ...keep(e.all)] })), ...mine].map(q => ({ ...q, notes: q.all.length }));
 }
 
-const pill = (text, on, data) => `<button type="button" ${data} aria-pressed="${on}">${safe(text)}</button>`;
+export const pill = (text, on, data) => `<button type="button" ${data} aria-pressed="${on}">${safe(text)}</button>`;
 const kindOf = q => kinds.find(k => k.letter === q.letter)?.title ?? "";
 // Une page qui se redessine sans perdre sa place.
-function sheetPage(host, draw, click) {
-  const { box, end } = overlay(host, "commu", ""), paint = () => {
+// `name` : une classe en plus. `after` : ce qui se branche après chaque dessin.
+export function sheetPage(host, draw, click, name = "", after) {
+  const { box, end } = overlay(host, `commu ${name}`, ""), paint = () => {
     const top = box.querySelector(".flow")?.scrollTop ?? 0;
-    box.innerHTML = draw(); box.querySelector(".flow").scrollTop = top;
+    box.innerHTML = draw(); box.querySelector(".flow").scrollTop = top; after?.(box);
   };
   box.addEventListener("click", event => { const b = event.target.closest("button"); if (b) click(b.dataset, { end, paint }); });
   paint();
+  return { end, paint };
 }
-const top = (back, action = "", line = "") => `<div class="top"><button type="button" class="back" data-back="1">${arrow}${back}</button>${action ? `<button type="button" class="${line ? "" : "go"}" data-next="1">${action}</button>` : ""}</div>`;
+export const top = (back, action = "", line = "") => `<div class="top"><button type="button" class="back" data-back="1">${arrow}${back}</button>${action ? `<button type="button" class="${line ? "" : "go"}" data-next="1">${action}</button>` : ""}</div>`;
 
 // Signer : le nom est demandé une fois, puis proposé.
 const signer = d => `<h2>Signer</h2><div class="pills">${pill("Sans mon nom", !d.who, 'data-sign="no"')}${read().who ? pill(read().who, Boolean(d.who), 'data-sign="yes"') : ""}${pill(read().who ? "Changer" : "+ Mon nom", false, 'data-sign="new"')}</div>`;
@@ -164,7 +166,7 @@ export function openShared(host, find, close) {
     const q = find();
     if (data.back) { page.end(); if (changed) close(true); }
     else if (data.next && q.own) shareSpot(host, q.own, done => { if (!done) return; changed = true; if (find()) page.paint(); else { page.end(); close(true); } });
-    else if (data.next) report(host, q, () => { changed = true; page.paint(); });
+    else if (data.next) report(host, { id: q.id, name: q.name, names: [...new Set(EXAMPLES.find(e => e.id === q.id).all.map(n => n.who))] }, () => { changed = true; page.paint(); });
     else if (data.mine) {
       const d = structuredClone(read().notes[q.id]) ?? { who: "", access: [], gear: [], watch: [], text: "" };
       advise(host, d, () => { if (!write(x => { x.notes[q.id] = { ...d, date: month() }; })) return false; changed = true; page.paint(); return true; }, false);
@@ -172,15 +174,15 @@ export function openShared(host, find, close) {
   });
 }
 
-// Signaler le spot, ou ne plus voir les avis de quelqu'un.
-function report(host, q, close) {
-  const names = [...new Set(EXAMPLES.find(e => e.id === q.id).all.map(n => n.who))], WHY = ["Information fausse ou dangereuse", "Spot sensible, à retirer", "Propos déplacés", "Autre raison"];
-  sheetPage(host, () => { const d = read(), told = d.told.includes(q.id); return `${top("Retour")}<div class="flow"><h1>Signaler</h1><p class="soft">${safe(q.name)}</p>
-    ${told ? `<p class="alert" role="status">Signalement noté. ${TRIAL}</p>` : `<h2>Pourquoi ?</h2><div class="lines">${WHY.map(w => `<button type="button" data-why="${w}">${w}</button>`).join("")}</div>`}
-    <h2>Masquer les avis de</h2><div class="pills">${names.map(n => pill(n, d.hidden.includes(n), `data-hide="${n}"`)).join("")}</div><p class="soft">Touche encore pour les revoir.</p></div>`; },
+// Signaler un spot ou une annonce, ou ne plus voir les avis de quelqu'un.
+const WHY = ["Information fausse ou dangereuse", "Spot sensible, à retirer", "Propos déplacés", "Autre raison"];
+export function report(host, { id, name, names, why = WHY }, close) {
+  sheetPage(host, () => { const d = read(), told = d.told.includes(id); return `${top("Retour")}<div class="flow"><h1>Signaler</h1><p class="soft">${safe(name)}</p>
+    ${told ? `<p class="alert" role="status">Signalement noté. ${TRIAL}</p>` : `<h2>Pourquoi ?</h2><div class="lines">${why.map(w => `<button type="button" data-why="${w}">${w}</button>`).join("")}</div>`}
+    ${names.length ? `<h2>Masquer les avis de</h2><div class="pills">${names.map(n => pill(n, d.hidden.includes(n), `data-hide="${n}"`)).join("")}</div><p class="soft">Touche encore pour les revoir.</p>` : ""}</div>`; },
   (data, page) => {
     if (data.back) { page.end(); close(); }
-    else { write(d => { if (data.why) d.told.push(q.id); else d.hidden = d.hidden.includes(data.hide) ? d.hidden.filter(n => n !== data.hide) : [...d.hidden, data.hide]; }); page.paint(); }
+    else { write(d => { if (data.why) d.told.push(id); else d.hidden = d.hidden.includes(data.hide) ? d.hidden.filter(n => n !== data.hide) : [...d.hidden, data.hide]; }); page.paint(); }
   });
 }
 export const trial = "Version d'essai : spots et avis inventés, rien n'est envoyé.";

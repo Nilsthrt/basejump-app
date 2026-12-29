@@ -14,6 +14,7 @@ Application BASE jump pour iPhone. Site statique, sans compilation, publié par 
 - `js/dessins.js` et `js/trois.js` : la voile et le harnais, à plat puis en volume (WebGL 2, sans bibliothèque)
 - `js/messpots.js` : les spots de Nils, avec les infos qui préremplissent un saut
 - `js/communaute.js` : les spots partagés et leurs avis (version d'essai : exemples inventés, aucun serveur)
+- `js/occasion.js` : le matériel d'occasion et son suivi déclaré (version d'essai : annonces inventées, aucun serveur)
 - `js/curseurs.js` : le curseur des spots où Nils a sauté
 - `js/sauvegarde.js` : copie automatique du carnet dans un dépôt GitHub privé
 - `js/retour.js` : glisser vers la droite pour revenir en arrière
