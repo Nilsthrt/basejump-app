@@ -8,6 +8,23 @@ const SIZE = 0.377;
 const TOP = 232;       // haut du dessin dans ses propres unités
 const OPEN = 0.5;      // il ouvre sa voile
 const TOUCH = 0.985;   // il touche le sol
+// La chute, en temps réel : il part de zéro, accélère, et l'air le retient de plus en plus.
+const DRAG = 0.8;      // secondes pour approcher sa vitesse maximale
+const FALL = 1.9;      // secondes de chute avant de prendre l'extracteur
+const DEPLOY = 2200;   // millisecondes, de la main à l'extracteur jusqu'à la voile ouverte
+const PUSH = 560;      // millisecondes pour fléchir et pousser
+const HEIGHT = 0.68;   // part de la descente faite quand la voile vole
+const speedAt = t => 1 - Math.exp(-t / DRAG);
+const fallen = t => t - DRAG * speedAt(t);
+const DROP = fallen(FALL);
+// Vitesse pendant l'ouverture : il tombe toujours tant que la voile n'est pas gonflée, puis elle le freine.
+const slowing = o => { const k = Math.min(1, Math.max(0, (o - 0.6) / 0.34)); return speedAt(FALL + o * DEPLOY / 1000) * (1 - k * k * (3 - 2 * k)) + 0.66 * k * k * (3 - 2 * k); };
+const BRAKED = [0];
+for (let i = 0; i < 100; i++) BRAKED.push(BRAKED[i] + slowing((i + 0.5) / 100) * DEPLOY / 1e5);
+const braked = o => { const i = Math.min(99, Math.floor(o * 100)); return BRAKED[i] + (BRAKED[i + 1] - BRAKED[i]) * (o * 100 - i); };
+const PULL = HEIGHT * DROP / (DROP + BRAKED[100]);
+// Moment de la chute, de 0 à 1, à partir de la distance déjà parcourue.
+function momentOf(f) { let a = 0, b = 1; for (let i = 0; i < 14; i++) { const m = (a + b) / 2; if (fallen(m * FALL) < f * DROP) a = m; else b = m; } return f >= 1 ? 1 : f <= 0 ? 0 : (a + b) / 2; }
 const RUN = 70;        // distance courue
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const clamp = v => Math.min(1, Math.max(0, v));
@@ -63,7 +80,7 @@ const ARMS = { // [coude, main]
 const hanging = (n, pull) => [[n * (18 + 5 * Math.sin(Math.PI * pull)), mix(-17, 15, pull), mix(15, 7, pull)], [n * (14 + 5 * pull), mix(-41, 26, pull), mix(13, 19, pull)]];
 const stroke = (points, width) => `<path d="M${points.map(at).join("L")}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-function body({ turn, prone, arms }) {
+function body({ turn, prone, arms, firm = 0 }) {
   const a = turn * Math.PI / 2, cos = Math.cos(a), sin = Math.sin(a), side = Math.abs(sin);
   const b = prone * Math.PI / 2, cb = Math.cos(b), sb = Math.sin(b), k = clamp(prone);
   const flat = ([x, y, z]) => [x * cos - (z * cb - y * sb) * sin, y * cb + z * sb];
@@ -72,7 +89,7 @@ function body({ turn, prone, arms }) {
   const leg = n => {
     const hang = n < 0 ? [[-7, 43, 3], [-7, 61, 4], [-8, 62, 9]] : [[7, 43, 9], [7, 61, 16], [8, 62, 21]];
     const lying = n < 0 ? [[-9, 48, -1], [-11, 59, -18], [-11, 60, -19]] : [[9, 47, 13], [11, 63, 1], [11, 64, 0]];
-    return joints([[n * 5, mix(24, 32, k), mix(0, 3, k)], ...poseAt(hang, lying, k)], 9.5);
+    return joints([[n * 5, mix(24, 32, k), mix(0, 3, k)], ...poseAt(poseAt(hang, lying, k), [[n * 6, 44, 0], [n * 6, 63, -3], [n * 6, 65, 2]], firm)], 9.5);
   };
   const far = turn < 0 ? 1 : -1;
   const pack = flat([0, mix(6.5, 16.5, k), -9.5]), long = mix(25, 27, k), tilt = Math.atan2(sb * -sin, cb) * 180 / Math.PI;
@@ -141,18 +158,22 @@ function flight({ turn, right, left }) {
 
 // Chute puis ouverture. `t` : 0 en chute, 1 sous voile. `facing` : sens de la chute (1 vers la gauche).
 const SPEED = [[8, 8, -14], [30, -4, -42], [53, 4, -22], [75, 2, -52], [98, 6, -18]];
-function opening(t, facing) {
+function opening(t, facing, moment = 1) {
   const during = (from, to) => smooth((t - from) / (to - from));
+  // Il quitte le bord penché, jambes tendues et bras lancés, puis l'air le couche peu à peu à plat ventre.
+  const off = 1 - smooth((moment - 0.1) / 0.55), lying = mix(0.38, 1, smooth(moment / 0.72)), firm = 1 - smooth(moment / 0.5);
   // 1. bras gauche devant, main droite à l'extracteur ; 2. lancer ; 3. retour ; 4. bras levés sous voile.
   let left = poseAt(ARMS.left.box, ARMS.left.reach, during(0, 0.15) * (1 - during(0.42, 0.56)));
   let right = poseAt(ARMS.right.box, ARMS.right.grab, during(0, 0.15));
   right = poseAt(poseAt(right, ARMS.right.throw, during(0.21, 0.3)), ARMS.right.box, during(0.36, 0.5));
+  left = poseAt(left, [[12, -13, 12], [13, -29, 19]], off);
+  right = poseAt(right, [[-12, -12, 9], [-13, -28, 14]], off);
   const up = during(0.68, 0.93);
   left = poseAt(left, hanging(1, 0), up);
   right = poseAt(right, hanging(-1, 0), up);
 
   // Les suspentes tendues le redressent : les jambes passent sous lui avec un léger élan.
-  const prone = 1 - during(0.6, 0.86) - 0.13 * Math.sin(Math.PI * clamp((t - 0.78) / 0.22));
+  const prone = lying - during(0.6, 0.86) - 0.13 * Math.sin(Math.PI * clamp((t - 0.78) / 0.22));
   const turn = facing * (1 - during(0.7, 1));
   const k = clamp(prone);
   const from = `translate(${n1(mix(-2, -18 * facing, k))} ${n1(mix(-23, 1, k))})`;
@@ -179,9 +200,27 @@ function opening(t, facing) {
     const cap = `<path d="M${n1(cx - w)} ${n1(cy)}C${n1(cx - w)} ${n1(cy - h * 1.35)} ${n1(cx + w)} ${n1(cy - h * 1.35)} ${n1(cx + w)} ${n1(cy)}Q${n1(cx)} ${n1(cy + mix(6, 3, size))} ${n1(cx - w)} ${n1(cy)}zM${n1(cx - w)} ${n1(cy)}L${n1(cx)} ${n1(cy + 10 * size)}L${n1(cx + w)} ${n1(cy)}" fill="var(--suit)" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" opacity="${n1(gone)}"/>`;
     if (free === 0) held = cap; else art += cap;
   }
-  const wind = 1 - during(0.58, 0.72);
+  const wind = (1 - during(0.58, 0.72)) * smooth((moment - 0.25) / 0.6);
   const speed = wind > 0.02 ? `<path d="${SPEED.map(([x, y1, y2]) => `M${(x - 58) * facing} ${y1 - 32}V${y2 - 32}`).join("")}" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity="${n1(wind)}"/>` : "";
-  return `${speed}<g transform="${from}">${art}${body({ turn, prone, arms: [right, left] })}${held}</g>`;
+  return `${speed}<g transform="${from}">${art}${body({ turn, prone, firm, arms: [right, left] })}${held}</g>`;
+}
+
+// L'élan, de profil vers la gauche, les pieds au bord : il fléchit, bras en arrière, puis se penche et pousse.
+function takeoff(u) {
+  const bent = smooth(u / 0.5) * (1 - smooth((u - 0.52) / 0.42)), over = 0.62 * smooth((u - 0.3) / 0.7);
+  const reach = 41 - 12 * bent, lean = over - 0.16 * bent, back = over + 0.42 * bent + 0.05 * (1 - u);
+  const hip = [51 - reach * Math.sin(lean), 95 - reach * Math.cos(lean)];
+  const chest = [hip[0] - 25 * Math.sin(back), hip[1] - 25 * Math.cos(back)];
+  const leg = ankle => {
+    const dx = ankle - hip[0], dy = 95 - hip[1], far = Math.min(41.9, Math.hypot(dx, dy)), out = Math.sqrt(21 * 21 - far * far / 4);
+    return stroke([hip, [hip[0] + dx / 2 - out * dy / far, hip[1] + dy / 2 + out * dx / far], [ankle, 95], [ankle - 6, 95]], 9.5);
+  };
+  const swing = mix(0.15 + 0.85 * bent, -2.5, smooth((u - 0.45) / 0.5));
+  const arm = shift => { const a = swing + shift, elbow = [chest[0] + 14 * Math.sin(a), chest[1] + 14 * Math.cos(a)]; return stroke([chest, elbow, [elbow[0] + 13 * Math.sin(a - 0.35), elbow[1] + 13 * Math.cos(a - 0.35)]], 7); };
+  const middle = [(hip[0] + chest[0]) / 2 + 11 * Math.cos(back), (hip[1] + chest[1]) / 2 - 11 * Math.sin(back)], nod = back * 0.65;
+  const head = [chest[0] - 19 * Math.sin(nod) - 1, chest[1] - 18 * Math.cos(nod)];
+  return `${arm(0.18)}${leg(55)}<rect x="-6.5" y="-13.5" width="13" height="27" rx="5" fill="var(--suit)" transform="translate(${at(middle)}) rotate(${n1(-back * 180 / Math.PI)})"/>
+    ${stroke([chest, hip], 17)}${leg(49)}${arm(0)}<circle cx="${n1(head[0])}" cy="${n1(head[1])}" r="10" fill="currentColor"/><rect x="${n1(head[0] - 9.5)}" y="${n1(head[1] - 1)}" width="8.5" height="5" rx="1" fill="var(--visor)"/>`;
 }
 
 // La course, de profil vers la gauche. `stride` avance avec la distance, `effort` retombe à l'arrêt.
@@ -236,6 +275,7 @@ export function addJumper(art, spot, scroller, hold = 0) {
       <path class="floor" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0"/>
       <g class="man">
         <g data-pose="stand"><g transform="translate(-52 -55)">${poses.stand}</g></g>
+        <g data-pose="push"><g transform="translate(-52 -55)"></g></g>
         <g data-pose="air"></g>
         <g data-pose="sail"></g>
         <g data-pose="run"><g transform="translate(-2 -23)" class="drape"></g><g transform="translate(-52 -55)" class="legs"></g></g>
@@ -253,8 +293,9 @@ export function addJumper(art, spot, scroller, hold = 0) {
   // Étapes : jump (saut), sink (il sort par le bas), leave (il repart), away (absent), arrive (il revient en haut).
   let mode = "jump", time = 0, climbed = 0, peak = 0, low = 1;
   let opened = 0, landed = 0, frame = 0, before = 0, clock = 0, p = 0;
+  let ready = 0, speed = 0, pace = 1; // élan au bord, vitesse de chute (1 au maximum), reprise après un arrêt du doigt
   const go = next => { mode = next; time = 0; };
-  const reset = () => { go("jump"); p = opened = landed = climbed = 0; peak = 0; };
+  const reset = () => { go("jump"); p = opened = landed = climbed = ready = speed = 0; peak = 0; };
 
   function draw(now) {
     frame = 0;
@@ -287,21 +328,32 @@ export function addJumper(art, spot, scroller, hold = 0) {
     else if (mode === "jump" || mode === "sink") {
       peak = Math.max(peak, goalP);
       const back = goalP < peak - 0.05 || goalP < 0.01;
-      if (mode === "sink") { time += dt; if (opened > 0) opened = Math.min(1, opened + passed / 2100); keepGoing(); }
+      if (mode === "sink") { time += dt; if (opened > 0) opened = Math.min(1, opened + passed / DEPLOY); keepGoing(); }
       else if (landed > 0 || p >= TOUCH) {
         // La course se joue seule une fois au sol ; s'il doit repartir, il la termine d'abord.
         if (landed < 1) { landed = Math.min(1, landed + passed / (back ? 1200 : 1900)); keepGoing(); }
         else if (back) { go("leave"); keepGoing(); }
       } else if (back && p > 0.015 && p < TOUCH - 0.1) { go("sink"); keepGoing(); }
-      else if (p < 0.015 && back) { p = goalP; peak = goalP; }
+      else if (p < 0.015 && back) { p = ready = speed = 0; peak = goalP; }
       else {
         // Il suit le doigt, mais la voile garde son inertie. L'ouverture se joue seule dès qu'il arrive à sa hauteur.
         const aim = Math.min(back ? 1 : Math.max(goalP, p), opened < 1 ? OPEN : 1);
-        if (p < aim) {
-          const gap = aim - p, step = Math.min(gap, Math.max(gap * (1 - Math.exp(-passed / 70)), passed / 4000), (p < OPEN ? 1.5 : 0.31) * dt);
+        if (p === 0 && ready < 1) { ready = Math.min(1, ready + passed / PUSH); keepGoing(); }
+        else if (p < Math.min(aim, OPEN)) {
+          // Chute : la vitesse monte peu à peu. S'il doit attendre le doigt, il ralentit en arrivant à sa hauteur.
+          speed += (1 - speed) * dt / DRAG;
+          if (aim < OPEN) speed = Math.min(speed, 0.02 + 5 * (aim - p) / OPEN * DROP);
+          const next = p + speed * dt / DROP * OPEN;
+          p = Math.min(aim, next);
+          // Le geste d'ouverture s'enchaîne dans la même image, sans à-coup.
+          if (p === OPEN) opened = (next - OPEN) / OPEN * DROP / speed * 1000 / DEPLOY;
+          pace = Math.min(1, speed / speedAt(FALL));
+          keepGoing();
+        } else if (p < aim) {
+          const gap = aim - p, step = Math.min(gap, Math.max(gap * (1 - Math.exp(-passed / 70)), passed / 4000), 0.2 * dt);
           p = gap < 0.001 ? aim : p + step;
           keepGoing();
-        } else if (p === OPEN && opened < 1) { opened = Math.min(1, opened + passed / 2100); keepGoing(); }
+        } else if (p === OPEN && opened < 1) { pace = Math.min(1, pace + dt * 2); opened = Math.min(1, opened + passed / DEPLOY * pace); keepGoing(); }
       }
     } else if (mode === "away") {
       low = Math.min(low, goalP);
@@ -313,8 +365,9 @@ export function addJumper(art, spot, scroller, hold = 0) {
       keepGoing();
     }
 
-    if ((mode === "jump" || mode === "sink") && p >= 0.015) {
-      const pull = start.y + (touch.y - start.y) * 0.38, height = start.y + (touch.y - start.y) * 0.64;
+    if (mode === "jump" && p === 0 && ready > 0) { name = "push"; pose.push.firstChild.innerHTML = takeoff(ready); }
+    if ((mode === "jump" || mode === "sink") && p > (calm.matches ? 0.015 : 0)) {
+      const pull = start.y + (touch.y - start.y) * PULL, height = start.y + (touch.y - start.y) * HEIGHT;
       facing = 1;
       if (landed > 0) {
         name = "run";
@@ -328,13 +381,13 @@ export function addJumper(art, spot, scroller, hold = 0) {
         line = `M${n1(goal.x - 9)} ${n1(goal.feet + 1.5)}H${n1(goal.x + 72)}`;
       } else if (opened < 1) {
         name = "air";
-        const f = clamp(p / OPEN), aside = clamp(f / 0.25);
-        x = mix(start.x, spot.lane, aside * (2 - aside)) + ((spot.end ?? spot.lane) - spot.lane) * clamp((f - 0.25) / 0.75);
-        // La voile le freine sans jamais l'arrêter : la descente continue jusqu'au virage.
-        y = mix(start.y, pull, f) + (height - pull) * (1 - (1 - opened) ** 1.12);
+        const f = clamp(p / OPEN), moment = momentOf(f), edge = start.x - 12 * flip;
+        // L'élan l'éloigne du bord, de moins en moins vite.
+        x = mix(edge, spot.lane, 1 - (1 - moment) ** 2.2) + ((spot.end ?? spot.lane) - spot.lane) * moment ** 2;
+        y = mix(start.y, pull, f) + (height - pull) * braked(opened) / BRAKED[100];
         if (!calm.matches) { clock += dt; keepGoing(); }
-        const wobble = calm.matches ? 0 : 3 * Math.sin(clock * 2.6) * (1 - smooth(opened * 4));
-        pose.air.innerHTML = `<g transform="rotate(${n1(wobble)})">${opening(opened, flip)}</g>`;
+        const wobble = calm.matches ? 0 : 3 * Math.sin(clock * 2.6) * (1 - smooth(opened * 4)) * smooth((moment - 0.3) / 0.5);
+        pose.air.innerHTML = `<g transform="rotate(${n1(wobble)})">${opening(opened, flip, moment)}</g>`;
       } else {
         name = "sail";
         const g = clamp((p - OPEN) / (TOUCH - OPEN));
@@ -351,7 +404,7 @@ export function addJumper(art, spot, scroller, hold = 0) {
         pose.sail.innerHTML = `<g transform="rotate(${n1(roll)} 0 -120) translate(-2 -23)">${flight({ turn, right: Math.max(0.85 * pulled, flare), left: flare })}</g>`;
       }
       if (mode === "sink") {
-        y += 230 * time + 330 * time * time;
+        y += 110 * time + 360 * time * time;
         if (y > bottom + 70) { go("away"); low = goalP; keepGoing(); }
       }
     }
