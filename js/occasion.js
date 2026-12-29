@@ -10,9 +10,9 @@ const KINDS = { set: ["Équipement", "Équipements"], canopy: ["Voile", "Voiles"
 const NOTICE = "Suivi écrit par le vendeur. L'app ne le vérifie pas et ne le garantit pas. Fais contrôler le matériel avant de sauter avec.";
 
 const EXAMPLES = [
-  { id: "ex-voile", kind: "canopy", name: "Voile exemple", price: 900, state: "Bon", year: 2019, size: 240, jumps: 310, where: "Isère", who: "Sauteur A", colors: ["rouge", "blanc"], about: "Voile saine, pliée au sec. Traces d'herbe sur le bord de fuite.", log: [["2019-05", "Achetée neuve"], ["2021-10", "Suspentes de commande changées, à 160 sauts"], ["2023-06", "Petite déchirure réparée, troisième caisson à gauche"], ["2026-03", "Contrôle complet, à 290 sauts"]] },
-  { id: "ex-pack", kind: "set", name: "Équipement exemple", price: 3200, state: "Très bon", year: 2022, size: 260, fit: "M", jumps: 120, where: "Haute-Savoie", who: "Sauteur C", colors: ["bleu", "jaune"], about: "Vendu avec son sac. Essai au sol possible.", log: [["2022-04", "Acheté neuf"], ["2024-09", "Contrôle complet, rien à signaler"]] },
-  { id: "ex-harnais", kind: "container", name: "Harnais exemple", price: 600, state: "À réviser", year: 2017, fit: "L", jumps: 450, where: "Tessin", who: "Sauteur G", colors: ["noir", "orange"], about: "Velcro fatigué, à refaire avant de sauter.", log: [["2017-07", "Acheté neuf"], ["2022-05", "Cuissarde gauche recousue"]] },
+  { id: "ex-voile", tall: 178, weight: 74, kind: "canopy", name: "Voile exemple", price: 900, state: "Bon", year: 2019, size: 240, jumps: 310, where: "Isère", who: "Sauteur A", colors: ["rouge", "blanc"], about: "Voile saine, pliée au sec. Traces d'herbe sur le bord de fuite.", log: [["2019-05", "Achetée neuve"], ["2021-10", "Suspentes de commande changées, à 160 sauts"], ["2023-06", "Petite déchirure réparée, troisième caisson à gauche"], ["2026-03", "Contrôle complet, à 290 sauts"]] },
+  { id: "ex-pack", tall: 184, weight: 80, kind: "set", name: "Équipement exemple", price: 3200, state: "Très bon", year: 2022, size: 260, fit: "M", jumps: 120, where: "Haute-Savoie", who: "Sauteur C", colors: ["bleu", "jaune"], about: "Vendu avec son sac. Essai au sol possible.", log: [["2022-04", "Acheté neuf"], ["2024-09", "Contrôle complet, rien à signaler"]] },
+  { id: "ex-harnais", tall: 190, weight: 88, kind: "container", name: "Harnais exemple", price: 600, state: "À réviser", year: 2017, fit: "L", jumps: 450, where: "Tessin", who: "Sauteur G", colors: ["noir", "orange"], about: "Velcro fatigué, à refaire avant de sauter.", log: [["2017-07", "Acheté neuf"], ["2022-05", "Cuissarde gauche recousue"]] },
   { id: "ex-pitch", kind: "pilot", name: "Pitch exemple", price: 120, state: "Très bon", year: 2023, size: 42, jumps: 60, where: "Lyon", who: "Sauteur D", colors: ["vert"], about: "", log: [] },
 ];
 
@@ -21,12 +21,19 @@ const write = list => { try { localStorage.setItem(KEY, JSON.stringify(list)); r
 const put = ad => write([...read().filter(a => a.id !== ad.id), ad]);
 const mine = id => read().find(a => a.id === id);
 const euros = n => n == null ? "Prix à fixer" : `${fr(n)} €`;
+// La corpulence de la personne pour qui le matériel a été fait. Un pitch n'en dépend pas ici.
+const BODY = ["set", "canopy", "container"];
+const metre = cm => `${Math.floor(cm / 100)},${String(cm % 100).padStart(2, "0")} m`;
+const bodyOf = a => BODY.includes(a.kind) ? [a.tall && metre(a.tall), a.weight && `${fr(a.weight)} kg`].filter(Boolean).join(", ") : "";
 const jumpsText = n => n == null ? "sauts non dits" : `${fr(n)} saut${n > 1 ? "s" : ""}`;
 
 const fieldsOf = ad => [
   { key: "name", name: "Titre", title: "Titre de l'annonce", type: "text", max: 60, check: t => t ? "" : "Donne un titre." },
   { key: "price", name: "Prix", type: "size", unit: "€" },
   { key: "state", name: "État", type: "choice", of: ["Neuf", "Très bon", "Bon", "À réviser"] },
+  ...(BODY.includes(ad.kind) ? [
+    { key: "tall", name: "Personne", title: "Fait pour quelle taille de personne ?", type: "size", unit: "cm", show: a => metre(a.tall), check: n => !n || Number.isInteger(n) && n >= 120 && n <= 230 ? "" : "Entre une taille en centimètres, comme 178." },
+    { key: "weight", name: "Poids", title: "Et pour quel poids, sans équipement ?", type: "size", unit: "kg", check: n => !n || n >= 30 && n <= 200 ? "" : "Entre un poids en kilos, comme 74." }] : []),
   { key: "year", name: "Année", title: "Année de fabrication", type: "size", unit: "", show: a => a.year, check: n => !n || Number.isInteger(n) && n > 1979 && n <= new Date().getFullYear() + 1 ? "" : "Entre une année, comme 2019." },
   ...(["set", "canopy"].includes(ad.kind) ? [{ key: "size", name: "Taille voile", title: "Taille de la voile", type: "size", unit: "pi²" }] : []),
   ...(ad.kind === "pilot" ? [{ key: "size", name: "Taille", title: "Taille du pitch", type: "size", unit: "pouces" }] : []),
@@ -43,7 +50,7 @@ export function openMarket(host) {
   sheetPage(host, () => {
     const all = [...read().map(a => ({ ...a, own: true })), ...EXAMPLES], some = all.filter(a => !kind || a.kind === kind);
     return `${top("Matériel", "Vendre", "line")}<div class="flow"><h1>Occasions</h1><div class="pills kindsof">${["", ...Object.keys(KINDS)].map(k => pill(k ? KINDS[k][1] : "Tout", k === kind, `data-kind="${k}"`)).join("")}</div>
-      <div class="gears ads">${some.map(a => `<button type="button" data-ad="${safe(a.id)}">${portraits(a.kind, a.colors, a.art, "mini", a.name)[0][1]}<b>${safe(a.name)}<small>${[jumpsText(a.jumps), a.year, a.where && safe(a.where)].filter(Boolean).join(", ")}</small></b><span>${a.own && !a.live ? "Brouillon" : euros(a.price)}${a.own && a.live ? "<br>à moi" : ""}</span></button>`).join("") || '<p class="soft">Aucune annonce ici.</p>'}</div><p class="soft trial">${TRIAL}</p></div>`;
+      <div class="gears ads">${some.map(a => `<button type="button" data-ad="${safe(a.id)}">${portraits(a.kind, a.colors, a.art, "mini", a.name)[0][1]}<b>${safe(a.name)}<small>${[jumpsText(a.jumps), a.year, a.where && safe(a.where)].filter(Boolean).join(", ")}${bodyOf(a) ? `<br>Pour ${bodyOf(a)}` : ""}</small></b><span>${a.own && !a.live ? "Brouillon" : euros(a.price)}${a.own && a.live ? "<br>à moi" : ""}</span></button>`).join("") || '<p class="soft">Aucune annonce ici.</p>'}</div><p class="soft trial">${TRIAL}</p></div>`;
   }, (data, page) => {
     if (data.back) page.end();
     else if (data.next) sell(host, page.paint);
@@ -84,6 +91,7 @@ function openAd(host, id, close) {
     return `${top(own ? "Retour" : "Occasions", own ? "Modifier" : "Signaler", "line")}<div class="flow"><div class="photo">${arts[Math.min(at, arts.length - 1)][1]}${own ? "" : "<p>Dessin d'exemple, à la place des photos</p>"}</div>
       ${own ? "<div data-medias></div>" : arts.length > 1 ? `<div class="sides" role="group" aria-label="Photos">${arts.map(([t], i) => `<button type="button" data-view="${i}" aria-pressed="${i === at}">${t}</button>`).join("")}</div>` : ""}
       <h1>${safe(ad.name)}</h1><p class="price"><b>${euros(ad.price)}</b><span>${jumpsText(ad.jumps)}</span></p>
+      ${BODY.includes(ad.kind) ? `<p class="corps"><span>Fait pour une personne de</span><b>${bodyOf(ad) || "Non précisé, demande au vendeur"}</b><span>Poids sans équipement. Compare avec le tien, et fais confirmer la taille avant d'acheter.</span></p>` : ""}
       ${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<div><span>${k}</span><b>${safe(v)}</b></div>`).join("")}</div>` : ""}
       ${ad.about ? `<p class="about-ad">${safe(ad.about)}</p>` : ""}
       <h2>Suivi</h2><p class="alert">${NOTICE}</p>
@@ -101,7 +109,7 @@ function openAd(host, id, close) {
     else if (data.log) return entry(Number(data.log), page);
     else if (data.more) return entry(-1, page);
     else if (data.go && !mine(id)) message = "Version d'essai : aucun message n'est envoyé.";
-    else if (data.go) message = ad.price == null ? "Fixe un prix avec Modifier." : save({ live: true }) ? "" : refused;
+    else if (data.go) message = ad.price == null ? "Fixe un prix avec Modifier." : BODY.includes(ad.kind) && !(ad.tall && ad.weight) ? "Ajoute la taille et le poids de la personne avec Modifier." : save({ live: true }) ? "" : refused;
     page.paint();
   }, "ad", box => {
     const el = box.querySelector("[data-medias]");

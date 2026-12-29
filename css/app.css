@@ -562,3 +562,7 @@ body{background:var(--sky)}
 .commu .seller{margin-top:14px}
 .ad .flow{margin:0 -24px;padding:0 24px 16px}
 .photo:has(p){padding-bottom:22px;grid-template-rows:minmax(0,1fr)}
+.corps span,.corps b{display:block}
+.commu .corps{flex:none;margin-top:14px;padding:12px 14px;border:2px solid var(--ink);min-height:0}
+.commu .corps b{font:700 24px/1.25 Carnet,Georgia,serif}
+.commu .corps span{color:var(--soft);font-size:13px;line-height:1.35}
