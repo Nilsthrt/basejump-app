@@ -69,25 +69,6 @@ function jumpList(section) {
   return `${count}<ol class="list">${items}</ol>`;
 }
 
-// À l'ouverture d'une lettre, la page descend seule jusqu'au dernier saut, et le bonhomme saute avec elle.
-// Le moindre toucher l'arrête : c'est de nouveau le doigt qui mène.
-function descend(el) {
-  const end = () => el.scrollHeight - el.clientHeight;
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.scrollTop = end(); return; }
-  const wait = 350, time = 2000;
-  let begin = 0, live = true;
-  const stop = () => { live = false; for (const n of ["pointerdown", "touchstart", "wheel", "keydown"]) removeEventListener(n, stop, true); };
-  for (const n of ["pointerdown", "touchstart", "wheel", "keydown"]) addEventListener(n, stop, { capture: true, passive: true });
-  const step = now => {
-    if (!live || !el.isConnected) return stop();
-    begin ||= now;
-    const t = Math.min(1, Math.max(0, (now - begin - wait) / time));
-    el.scrollTop = end() * (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
-    t < 1 ? requestAnimationFrame(step) : stop();
-  };
-  requestAnimationFrame(step);
-}
-
 // `back` : hauteur à retrouver quand la page est redessinée. `from` : la page qui a ouvert la recherche, pour y revenir.
 function open(section, back = null, from = null) {
   const isObject = objects.includes(section), book = isObject || section.id === "sauts";
@@ -109,14 +90,15 @@ function open(section, back = null, from = null) {
       items.replaceWith(scroller);
       scroller.append(items);
     }
-    startJumper = () => addJumper(page.querySelector(".art"), scene.jumper, scroller);
+    startJumper = hold => addJumper(page.querySelector(".art"), scene.jumper, scroller, hold);
   }
   home.hidden = true;
   page.hidden = false;
   const strip = page.querySelector(".fall, .book > .list");
-  if (strip) strip.scrollTop = back ?? 0;
-  startJumper?.();
-  if (scene && strip && back === null) descend(strip);
+  // Une lettre s'ouvre sur les derniers sauts, en bas. La liste ne bouge pas : seul le bonhomme saute.
+  const fresh = Boolean(scene) && back === null;
+  if (strip) strip.scrollTop = fresh ? strip.scrollHeight : back ?? 0;
+  startJumper?.(fresh ? 600 : 0);
   if (book) {
     // Rien n'a changé : on garde la page telle quelle, bonhomme compris.
     const again = changed => { if (changed) open(section, strip?.scrollTop ?? 0); };
