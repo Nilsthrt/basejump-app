@@ -358,7 +358,6 @@ export function addJumper(art, spot, scroller, hold = 0) {
   const flip = spot.right ? -1 : 1;
   const start = { x: spot.x, y: spot.y - 42 * SIZE };
   const last = scroller?.querySelector("li:last-child b");
-  const alone = scroller?.querySelectorAll("li").length === 1;
   // Étapes : jump (saut), sink (il sort par le bas), leave (il repart), away (absent), arrive (il revient en haut).
   let mode = "jump", time = 0, climbed = 0, peak = 0, low = 1;
   let opened = 0, landed = 0, frame = 0, before = 0, clock = 0, p = 0;
@@ -377,8 +376,9 @@ export function addJumper(art, spot, scroller, hold = 0) {
     const range = scroller ? scroller.scrollHeight - scroller.clientHeight : 0;
     // Il reste en chute libre jusqu'aux derniers sauts, quel que soit leur nombre : l'ouverture, le vol
     // et le posé occupent toujours la même distance, tout en bas de la liste.
-    const scrolled = scroller ? Math.min(range, Math.max(0, scroller.scrollTop)) : 0, final = Math.min(range / 2, 300);
-    const wanted = range <= 0 ? 0 : scrolled <= range - final ? OPEN * scrolled / (range - final) : mix(OPEN, 1, 1 - (range - scrolled) / final);
+    // Si tout tient à l'écran, il saute jusqu'au bout. Les tout derniers points de défilement ne le dérangent pas.
+    const way = range - 24, final = Math.min(way / 2, 300), scrolled = scroller ? Math.min(way, Math.max(0, scroller.scrollTop)) : 0;
+    const wanted = !scroller ? 0 : way <= 0 ? 1 : scrolled <= way - final ? OPEN * scrolled / (way - final) : mix(OPEN, 1, 1 - (way - scrolled) / final);
     const waiting = hold > 0 && !calm.matches;
     if (waiting) { hold -= passed; keepGoing(); }
     const goalP = waiting ? 0 : wanted;
@@ -389,7 +389,7 @@ export function addJumper(art, spot, scroller, hold = 0) {
     // Arrivée : à droite du dernier numéro, les pieds sur la ligne du texte. Un saut unique y est déjà.
     let goal = null, touch = null;
     if (last) {
-      const text = last.getBoundingClientRect(), toEnd = alone ? 0 : scroller.scrollTop - range;
+      const text = last.getBoundingClientRect(), toEnd = scroller.scrollTop - range;
       goal = { x: (text.right - box.left - box.width / 2) / scale + 195 + 21, feet: (text.bottom + toEnd - box.top) / scale + TOP - 6 };
       touch = { x: goal.x + (spot.run ?? RUN), y: goal.feet - 45 * SIZE };
     }
