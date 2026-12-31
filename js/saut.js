@@ -30,7 +30,7 @@ export const FIELDS = [
   { key: "place", name: "Lieu", type: "place", known, quick: () => spotOffers(), near: (here, object) => nearby(here, object), hint: "Spot ou autre lieu" },
   { key: "date", name: "Date", type: "date" },
   { key: "object", name: "Catégorie", type: "kind" },
-  // Une simple case, jamais demandée : dans « Modifier », et sous le lieu d'un nouveau saut pour qui en a déjà coché une.
+  // Une simple case à la création d'un saut Earth, jamais demandée. Elle se corrige dans « Modifier ».
   // Cochée, elle ouvre le mode wingsuit d'Earth. `only` : seulement pour cette catégorie.
   { key: "flight", name: "Wingsuit", type: "check", yes: "Wingsuit", only: "earth" },
   { key: "height", name: "Hauteur", zone: "chiffres", type: "metres", show: j => j.height && `${fr(j.height)}<small>m</small>` },
@@ -204,8 +204,8 @@ export function openJump(id, host, { close } = {}) {
     // Premier saut sur ce spot : on retient par défaut. Ensuite, seulement si Nils le demande.
     const hold = keep ?? !known, words = known ? "Mettre à jour ce spot avec ces infos" : "Retenir pour ce spot la prochaine fois";
     const memory = !news ? "" : fresh ? `<button type="button" class="tick" data-keep aria-pressed="${hold}"><i></i>${words}</button>` : known ? "" : `<button type="button" class="more" data-hold>Retenir ces infos pour ce spot</button>`;
-    const flies = jump.object === "earth" && jump.flight === "Wingsuit", practises = data.jumps.some(j => j.flight === "Wingsuit");
-    const wing = fresh && jump.object === "earth" && (flies || practises) ? `<button type="button" class="tick wing" data-wing aria-pressed="${flies}"><i></i>Wingsuit</button>` : flies ? '<p class="wing">Wingsuit</p>' : "";
+    const flies = jump.object === "earth" && jump.flight === "Wingsuit";
+    const wing = fresh && jump.object === "earth" ? `<button type="button" class="tick wing" data-wing aria-pressed="${flies}"><i></i>Wingsuit</button>` : flies ? '<p class="wing">Wingsuit</p>' : "";
     body.innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut n°\u00a0${jump.number}</h1></button>${jump.date ? `<button type="button" data-field="${at("date")}">${day(jump.date)}</button>` : ""}</div>
       <button type="button" class="spot${jump.place ? "" : " void"}" data-field="${at("place")}">${jump.place ? safe(jump.place) : "Ajouter le lieu"}</button>
       ${wing}${zone("chiffres")}${zone("details")}
