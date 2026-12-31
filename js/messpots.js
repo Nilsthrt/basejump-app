@@ -30,8 +30,13 @@ function forgetPlace(place) {
 export function rememberSpot(jump) {
   const data = load(), list = data.spots ??= [], old = list.find(s => plain(s.place) === plain(jump.place));
   const facts = Object.fromEntries(STAYS.filter(k => jump[k] != null).map(k => [k, jump[k]]));
-  if (old) Object.assign(old, facts); else list.push({ id: `spot-${Date.now().toString(36)}`, place: jump.place, ...facts });
+  if (old) Object.assign(old, facts); else list.push({ id: `spot-${Date.now().toString(36)}`, place: jump.place, auto: true, ...facts });
   try { save(data); return true; } catch { return false; }
+}
+// Un spot retenu depuis un saut (`auto`) part avec le dernier saut fait là. Un spot créé ou repris à la main reste.
+export function dropAutoSpots(data, gone) {
+  const left = new Set(data.jumps.filter(j => j.place).map(j => plain(j.place))), places = new Set(gone.filter(j => j.place).map(j => plain(j.place)));
+  data.spots = (data.spots ?? []).filter(s => !s.auto || left.has(plain(s.place)) || !places.has(plain(s.place)));
 }
 export function readSpots(list, tidy) {
   const seen = new Set();
@@ -39,7 +44,7 @@ export function readSpots(list, tidy) {
     if (typeof s?.place !== "string" || !s.place || seen.has(plain(s.place)) || !kinds.some(k => k.id === s.object)) throw new Error();
     seen.add(plain(s.place));
     const all = tidy(s);
-    return { id: `spot-c${i}-${Date.now().toString(36)}`, place: s.place, ...Object.fromEntries(STAYS.filter(k => all[k] != null).map(k => [k, all[k]])) };
+    return { id: `spot-c${i}-${Date.now().toString(36)}`, place: s.place, ...(s.auto === true && { auto: true }), ...Object.fromEntries(STAYS.filter(k => all[k] != null).map(k => [k, all[k]])) };
   });
 }
 
@@ -117,6 +122,7 @@ function editSpot(host, id, close, start) {
     if (twin && !id && !start) { spot = twin; id = twin.id; return true; }
     if (twin) return true;
     const next = { ...spot, ...change };
+    delete next.auto;
     for (const k in next) if (next[k] === undefined) delete next[k];
     if (!next.place) return true;
     if ((id || start) && !write(next)) return false;

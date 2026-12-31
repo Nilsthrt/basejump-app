@@ -1,7 +1,7 @@
 // Fiche d'un saut : les données du carnet papier, sous le décor de sa catégorie. Tout se modifie en le touchant.
 import { objects, kinds } from "./sections.js";
 import { tint, tinted, safe, day, today, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
-import { STAYS, presetFor, rememberSpot, spotOffers, readSpots, readPins, followPlace, nearby, pinNew } from "./messpots.js";
+import { STAYS, presetFor, rememberSpot, dropAutoSpots, spotOffers, readSpots, readPins, followPlace, nearby, pinNew } from "./messpots.js";
 import { mountMedias, dropMedias, keepMedias, sweepDrafts, countMedias, allMedias } from "./medias.js";
 import { offers, readItems, asPitch } from "./materiel.js";
 import { load, save } from "./store.js";
@@ -83,6 +83,7 @@ function askDelete(ids, host, done) {
     if ("no" in b.dataset) return end();
     const now = load();
     now.jumps = now.jumps.filter(j => !ids.includes(j.id));
+    if (now.spots) dropAutoSpots(now, gone);
     if (shift) for (const j of now.jumps) j.number -= gone.filter(g => g.number < j.number).length;
     try { save(now); } catch { return show(refused); }
     for (const id of ids) dropMedias(`saut:${id}`);
