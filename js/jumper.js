@@ -365,10 +365,11 @@ export function addJumper(art, spot, scroller, hold = 0) {
   let mode = "jump", time = 0, climbed = 0, peak = 0, low = 1;
   let opened = 0, landed = 0, frame = 0, before = 0, clock = 0, p = 0;
   let route = null; // le 360 du moment
+  let ghost = null; // sans aucun saut, l'endroit où il se pose après la wingsuit
   let paused = false, suit = 0; // la wingsuit prend la main, puis il finit au sol avec elle
   let ready = 0, speed = 0, pace = 1; // élan au bord, vitesse de chute (1 au maximum), reprise après un arrêt du doigt
   const go = next => { mode = next; time = 0; };
-  const reset = () => { go("jump"); p = opened = landed = climbed = ready = speed = 0; peak = 0; };
+  const reset = () => { go("jump"); p = opened = landed = climbed = ready = speed = 0; peak = 0; ghost = null; };
 
   function draw(now) {
     frame = 0;
@@ -397,7 +398,7 @@ export function addJumper(art, spot, scroller, hold = 0) {
       const text = last.getBoundingClientRect(), toEnd = scroller.scrollTop - range;
       goal = { x: (text.right - box.left - box.width / 2) / scale + 195 + 21, feet: (text.bottom + toEnd - box.top) / scale + TOP - 6 };
       touch = { x: goal.x + (spot.run ?? RUN), y: goal.feet - 45 * SIZE };
-    }
+    } else if (ghost) { touch = ghost; goal = { x: ghost.x - (spot.run ?? RUN), feet: ghost.y + 45 * SIZE }; }
 
     if (calm.matches) { mode = "jump"; p = goalP; opened = p >= OPEN ? 1 : 0; landed = p >= TOUCH ? 1 : 0; }
     else if (mode === "jump" || mode === "sink") {
@@ -406,7 +407,7 @@ export function addJumper(art, spot, scroller, hold = 0) {
       if (mode === "sink") { time += dt; if (opened > 0) opened = Math.min(1, opened + passed / DEPLOY); keepGoing(); }
       else if (landed > 0 || p >= TOUCH) {
         // La course se joue seule une fois au sol ; s'il doit repartir, il la termine d'abord.
-        if (landed < 1) { landed = Math.min(1, landed + passed / (back ? 1200 : 1900)); keepGoing(); }
+        if (landed < 1) { landed = Math.min(1, landed + passed / (back && !ghost ? 1200 : 1900)); keepGoing(); }
         else if (back) { go("leave"); keepGoing(); }
       } else if (back && p > 0.015 && p < TOUCH - 0.1) { go("sink"); keepGoing(); }
       else if (p < 0.015 && back) { p = ready = speed = 0; peak = goalP; }
@@ -577,13 +578,16 @@ export function addJumper(art, spot, scroller, hold = 0) {
   return {
     pause() { paused = true; root.style.display = "none"; },
     touch() {
-      if (!last) return null;
-      const box = art.getBoundingClientRect(), text = last.getBoundingClientRect(), scale = Math.max(box.width / 390, box.height / 612);
+      const box = art.getBoundingClientRect(), scale = Math.max(box.width / 390, box.height / 612);
+      // Aucun saut : il se pose en bas de l'écran, puis remonte à pied sur la falaise.
+      if (!last) return { x: 176, y: TOP + box.height / scale - 50 - 45 * SIZE };
+      const text = last.getBoundingClientRect();
       return { x: (text.right - box.left - box.width / 2) / scale + 195 + 21 + (spot.run ?? RUN), y: (text.bottom - box.top) / scale + TOP - 6 - 45 * SIZE };
     },
     resume(run) {
+      ghost = run && !last ? this.touch() : null;
       paused = false; before = 0; hold = 0; root.style.display = "";
-      if (last) { go("jump"); p = TOUCH; opened = peak = low = 1; landed = run ? 0.001 : 1; suit = run ? 1 : 0; } else reset();
+      if (last || ghost) { go("jump"); p = TOUCH; opened = peak = low = 1; landed = run ? 0.001 : 1; suit = run ? 1 : 0; } else reset();
       request();
     },
   };

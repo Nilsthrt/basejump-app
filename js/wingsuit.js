@@ -317,7 +317,7 @@ export function addWingsuit(art, jumper, scroller) {
     if (time >= 0) return stop();
     if (calm.matches) return;
     if (scroller) { scroller.scrollTop = scroller.scrollHeight; scroller.style.pointerEvents = "none"; scroller.style.overflowY = "hidden"; }
-    touch = jumper.touch() ?? { x: 176, y: 780 };
+    touch = jumper.touch();
     // Plus l'écran est court, plus il revient haut : il garde toujours la même hauteur sous voile.
     lift = touch.y - 23 * SIZE - 72 - (high0 + sink * FREE);
     sail = simulate(lane, touch.x, 1, SAIL);
