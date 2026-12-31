@@ -121,9 +121,10 @@ const ground = x => x < 266 ? mix(342, 316, (x - 190) / 76) : mix(316, 304, (x -
 const OUT = [[0, 175, 326, 0], [0.3, 156, 329, 0], [0.65, 138, 343, 2], [1.1, 120, 374, 9], [1.5, 108, 411, 24], [1.9, 101, 446, 45], [2.35, 101, 474, 70], [2.8, 119, 491, 92], [3.25, 163, 500, 106], [3.7, 229, 505, 114], [4.15, 305, 510, 118], [4.7, 415, 518, 120]];
 const BACK = [[0, 415, 640, 110], [0.4, 348, 655, 104], [0.8, 291, 659, 98], [1.15, 255, 643, 92], [1.5, 231, 614, 86], [1.9, 217, 592, 80]];
 const near = z => 1 + z / 100;            // plus il s'approche, plus il est grand
-const PUSH = 0.62, CHUTE = 1.7, SAIL = 3, FREE = 1.9, NEAR = 1.5; // élan, ouverture et vol sous voile, en secondes
+const PUSH = 0.62, CHUTE = 1.5, SAIL = 2.6, FREE = 1.35, NEAR = 1.7; // élan, ouverture et vol sous voile, en secondes
+const DRESSED = 1.27, GLIDE = 1.1, HANDS = 1.9 / FREE; // rythme de l'habillage, du vol devant la falaise et du dézippage
 const T = {}; let clock = 0;
-for (const [name, length] of [["dress", 4.7], ["walk", 0.72], ["push", PUSH], ["out", 4.62], ["gone", 0.45], ["back", 1.72], ["open", CHUTE], ["free", FREE], ["sail", SAIL]]) { T[name] = clock; clock += length; }
+for (const [name, length] of [["dress", 4.7 / DRESSED], ["walk", 0.62], ["push", PUSH], ["out", 4.62 / GLIDE], ["gone", 0.35], ["back", 1.72], ["open", CHUTE], ["free", FREE], ["sail", SAIL]]) { T[name] = clock; clock += length; }
 const END = clock;
 
 const CLIFF = "M430 300 266 316 190 342 246 384 266 456 322 502 306 596 358 650 336 750 280 844H430z";
@@ -243,8 +244,9 @@ export function addWingsuit(art, jumper, scroller) {
   const last0 = gliding(home, 1.72, false).pose;
   const high0 = opening(1).y, sink = 40, UNZIP = [[1, 0.12, 0.8], [-1, 0.84, 1.5]]; // [côté, début, fin]
   // 6. La voile vole seule, bien droite. Il dézippe une aile du poignet à l'épaule, puis l'autre, et monte aux commandes.
-  function freeing(t) {
-    const drift = Math.sin(t * 2.4) * 0.035 * smooth(t / 0.4) * (1 - smooth((t - 1.4) / 0.5)), zip = [1, 1], up = span(t, 1.46, FREE);
+  function freeing(s) {
+    const t = s * HANDS;
+    const drift = Math.sin(t * 2.4) * 0.035 * smooth(t / 0.4) * (1 - smooth((t - 1.4) / 0.5)), zip = [1, 1], up = span(t, 1.46, 1.9);
     const arms = [-1, 1].map(n => ARM.ready(n));
     for (const [n, from, to] of UNZIP) {
       const i = n < 0 ? 0 : 1, show = span(t, from - 0.12, from + 0.16) * (1 - span(t, to - 0.06, to + 0.16)), pull = span(t, from + 0.17, to - 0.05);
@@ -258,7 +260,7 @@ export function addWingsuit(art, jumper, scroller) {
     const pose = { turn: 0, prone: 0, hang, arms: hands, zip, legs: 8, look: 0.8 * span(t, 0, 0.2) * (1 - span(t, 1.4, 1.6)), flap: Math.sin(t * 9), step: [[3 + 2 * Math.sin(t * 3), 0], [6 - 2 * Math.sin(t * 3), 1]] }, see = eye(pose);
     // Les commandes restent accrochées aux élévateurs tant qu'il ne les a pas prises.
     const held = hands.map((m, i) => { const rest = see([(i ? 1 : -1) * 13, -36, 4]), hand = see(m[1]); return up > 0.9 ? lerp(rest, hand, (up - 0.9) * 10) : rest; });
-    return { x: lane, y: high0 + sink * t, size: NEAR, art: canopy({ turn: 0, tilt: sway, right: 0, left: 0, spread: 1, stretch: 1, hands: held }) + flyer(pose) };
+    return { x: lane, y: high0 + sink * s, size: NEAR, art: canopy({ turn: 0, tilt: sway, right: 0, left: 0, spread: 1, stretch: 1, hands: held }) + flyer(pose) };
   }
   // 7. Sous voile, les bras dézippés, la combinaison flotte. Un quart de tour, puis il freine.
   function sailing(g) {
@@ -273,11 +275,11 @@ export function addWingsuit(art, jumper, scroller) {
     if (time < 0 || !art.isConnected) return;
     time += before ? Math.min(40, now - before) / 1000 : 0; before = now;
     let shadow = "", art1 = "";
-    if (time < T.walk) { art1 = dressing(time); }
+    if (time < T.walk) { art1 = dressing(time * DRESSED); }
     else if (time < T.push) art1 = walking(time - T.walk, T.push - T.walk);
     else if (time < T.out) art1 = pushing((time - T.push) / PUSH);
     else if (time < T.gone) {
-      const t = time - T.out, f = gliding(out, t, true);
+      const t = (time - T.out) * GLIDE, f = gliding(out, t, true);
       art1 = trails(out, t, true, 0.9 * span(t, 1.1, 1.8)) + place(f.now.x, f.now.y, f.size, f.art);
       // Son ombre court sur la paroi, plus basse et plus petite.
       if (t > 2.5) shadow = place(f.now.x + 26, f.now.y + 34, f.size * 0.72, f.art);
@@ -295,21 +297,15 @@ export function addWingsuit(art, jumper, scroller) {
     const up = time < T.back ? "" : `translate(0 ${lift.toFixed(2)})`;
     man.innerHTML = `<g transform="${up}">${art1}</g>`; shade.innerHTML = `<g transform="${up}">${shadow}</g>`;
 
-    // Le regard : près de lui quand il s'habille, le décor entier pendant le vol, puis de nouveau près pour le voir dézipper ses bras.
+    // Le regard : près de lui quand il s'habille, puis le décor entier.
     const intro = span(time, 0, 0.95) * (1 - span(time, T.push + 0.25, T.out + 1.25));
-    const close = span(time, T.free - 0.95, T.free + 0.05) * (1 - span(time, T.sail - 0.25, T.sail + 0.75));
-    if (close > 0) {
-      const low = lift + (time < T.free ? opening((time - T.open) / CHUTE).y : time < T.sail ? high0 + sink * (time - T.free) : sailing((time - T.sail) / SAIL).y);
-      camera(1 + 1.35 * close, mix(195, lane, close), mix(232, low - 98, close));
-    } else camera(1 + 1.9 * intro, 214, mix(232, 272, intro));
-    // De près, la falaise se fond en haut au lieu d'être coupée net.
-    art.style.webkitMaskImage = art.style.maskImage = close > 0 ? `linear-gradient(rgba(0,0,0,${(1 - close).toFixed(2)}), #000 56px)` : "";
-    if (scroller) { const seen = 1 - span(time, 0, 0.5) + span(time, T.sail + 0.15, T.sail + 0.95); scroller.style.opacity = seen.toFixed(2); }
+    camera(1 + 1.9 * intro, 214, mix(232, 272, intro));
+    if (scroller) { const seen = 1 - span(time, 0, 0.5) + span(time, T.sail - 0.3, T.sail + 0.5); scroller.style.opacity = seen.toFixed(2); }
     frame = requestAnimationFrame(draw);
   }
   function stop(run = false) {
     cancelAnimationFrame(frame); time = -1; before = 0; frame = 0;
-    art.setAttribute("viewBox", full); art.style.webkitMaskImage = art.style.maskImage = ""; root.remove();
+    art.setAttribute("viewBox", full); root.remove();
     if (scroller) { scroller.style.opacity = scroller.style.pointerEvents = scroller.style.overflowY = ""; }
     jumper.resume(run);
     button?.setAttribute("aria-pressed", "false");
