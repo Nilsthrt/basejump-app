@@ -2,6 +2,7 @@ import { sections, objects, kinds } from "./sections.js";
 import { scenes } from "./scenes.js";
 import { load } from "./store.js";
 import { addJumper } from "./jumper.js";
+import { addWingsuit, wingIcon } from "./wingsuit.js";
 import { spotsMap } from "./map.js";
 import { glass, searchScreen } from "./search.js";
 import { openJump, openSettings, pickJumps } from "./saut.js";
@@ -76,7 +77,7 @@ function open(section, back = null, from = null) {
   const list = jumpList(section);
   paint(scene);
   page.classList.toggle("scene", Boolean(scene));
-  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>${from?.title ?? "Accueil"}</button>${section.id === "sauts" && list ? `<button type="button" class="seek" aria-label="Rechercher un saut">${glass}</button>` : ""}${section.id === "sauts" ? '<button type="button" class="add" aria-label="Ajouter un saut">+</button>' : ""}${section.id === "sauts" && list ? '<button type="button" class="trash" aria-label="Supprimer des sauts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>' : ""}<h1>${section.title}</h1>${list || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
+  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>${from?.title ?? "Accueil"}</button>${section.id === "sauts" && list ? `<button type="button" class="seek" aria-label="Rechercher un saut">${glass}</button>` : ""}${section.id === "earth" ? `<button type="button" class="wings" aria-label="Sauter en wingsuit" aria-pressed="false">${wingIcon}</button>` : ""}${section.id === "sauts" ? '<button type="button" class="add" aria-label="Ajouter un saut">+</button>' : ""}${section.id === "sauts" && list ? '<button type="button" class="trash" aria-label="Supprimer des sauts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>' : ""}<h1>${section.title}</h1>${list || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
   page.classList.toggle("book", section.id === "sauts");
   page.classList.remove("picking");
   let startJumper;
@@ -90,7 +91,10 @@ function open(section, back = null, from = null) {
       items.replaceWith(scroller);
       scroller.append(items);
     }
-    startJumper = hold => addJumper(page.querySelector(".art"), scene.jumper, scroller, hold);
+    startJumper = hold => {
+      const art = page.querySelector(".art"), jumper = addJumper(art, scene.jumper, scroller, hold), wings = page.querySelector(".wings");
+      if (wings) { const fly = addWingsuit(art, jumper, scroller); wings.onclick = () => fly(wings); }
+    };
   }
   home.hidden = true;
   page.hidden = false;

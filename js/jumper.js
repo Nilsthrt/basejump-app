@@ -4,7 +4,7 @@ const poses = {
   stand: `<path d="M55 55 60 76 63 95H57" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M54 30 61 43 57 54" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><rect x="56" y="24" width="13" height="27" rx="5" fill="var(--suit)"/><path d="M51 30 53 52" fill="none" stroke="currentColor" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 55 46 76 49 95H43" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M49 30 43 44 45 57" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="12" r="10" fill="currentColor"/><path d="M38.5 11.5H47V16H39.5z" fill="var(--visor)"/>`,
 };
 
-const SIZE = 0.377;
+export const SIZE = 0.377;
 const TOP = 232;       // haut du dessin dans ses propres unités
 const OPEN = 0.5;      // il ouvre sa voile
 const TOUCH = 0.985;   // il touche le sol
@@ -27,13 +27,13 @@ for (let i = 0; i < 100; i++) BRAKED.push(BRAKED[i] + slowing((i + 0.5) / 100) *
 const braked = o => { const i = Math.min(99, Math.floor(o * 100)); return BRAKED[i] + (BRAKED[i + 1] - BRAKED[i]) * (o * 100 - i); };
 const PULL = HEIGHT * DROP / (DROP + BRAKED[100]);
 const RUN = 70;        // distance courue
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const clamp = v => Math.min(1, Math.max(0, v));
-const smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
-const mix = (a, b, t) => a + (b - a) * t;
-const n1 = v => v.toFixed(1);
+export const calm = matchMedia("(prefers-reduced-motion: reduce)");
+export const clamp = v => Math.min(1, Math.max(0, v));
+export const smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
+export const mix = (a, b, t) => a + (b - a) * t;
+export const n1 = v => v.toFixed(1);
 
-const at = p => `${n1(p[0])} ${n1(p[1])}`;
+export const at = p => `${n1(p[0])} ${n1(p[1])}`;
 
 // Voile de profil : une aile, bord d'attaque à gauche (sens de la marche), bord de fuite à droite.
 // `down` va de 0 (en vol) à 1 (affalée derrière lui).
@@ -76,8 +76,8 @@ const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 const poseAt = (from, to, t) => from.map((joint, i) => blend(joint, to[i], t));
 // En vol, la voile et lui s'inclinent chacun à son rythme. `bank` : angle en radians, positif vers sa gauche.
 // `dive` : la voile pique du nez et passe devant lui ; négatif, il passe devant elle, comme au freinage.
-const HUB = -62; // point autour duquel l'ensemble bascule, entre la voile et lui
-function lean3([x, y, z], bank, dive, hub) {
+export const HUB = -62; // point autour duquel l'ensemble bascule, entre la voile et lui
+export function lean3([x, y, z], bank, dive, hub) {
   const up = y - hub, z1 = z * Math.cos(dive) - up * Math.sin(dive), y1 = z * Math.sin(dive) + up * Math.cos(dive);
   return [x * Math.cos(bank) - y1 * Math.sin(bank), x * Math.sin(bank) + y1 * Math.cos(bank) + hub, z1];
 }
@@ -86,8 +86,8 @@ const ARMS = { // [coude, main]
   right: { box: [[-12, 8, -16], [-16, -2, -26]], grab: [[-16, 15, -21], [-8, 33, -14]], throw: [[-14, 5, -20], [-18, 4, -37]] },
   left: { box: [[12, -11, 16], [16, -26, 11]], reach: [[9, -20, 7], [6, -42, 5]] },
 };
-const hanging = (n, pull) => [[n * (18 + 5 * Math.sin(Math.PI * pull)), mix(-17, 15, pull), mix(15, 7, pull)], [n * (14 + 5 * pull), mix(-41, 26, pull), mix(13, 19, pull)]];
-const stroke = (points, width) => `<path d="M${points.map(at).join("L")}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+export const hanging = (n, pull) => [[n * (18 + 5 * Math.sin(Math.PI * pull)), mix(-17, 15, pull), mix(15, 7, pull)], [n * (14 + 5 * pull), mix(-41, 26, pull), mix(13, 19, pull)]];
+export const stroke = (points, width) => `<path d="M${points.map(at).join("L")}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 function body({ turn, prone, arms, firm = 0, tilt: hang = null }) {
   const a = turn * Math.PI / 2, cos = Math.cos(a), sin = Math.sin(a), side = Math.abs(sin);
@@ -127,7 +127,7 @@ function spotOn([x, y, z], turn, prone, tilt = null) {
 }
 
 // `spread` : largeur dépliée. `stretch` : longueur de suspentes sortie du sac.
-function canopy({ turn, right, left, spread, stretch, hands, tilt = LEVEL }) {
+export function canopy({ turn, right, left, spread, stretch, hands, tilt = LEVEL }) {
   const a = turn * Math.PI / 2, cos = Math.cos(a), sin = Math.sin(a), side = Math.abs(sin), near = sin < 0 ? 0 : 7;
   const brake = Math.min(right, left);
   // La voile garde l'assiette du profil une fois tournée, pour enchaîner sur la course.
@@ -243,7 +243,8 @@ function takeoff(u) {
 }
 
 // La course, de profil vers la gauche. `stride` avance avec la distance, `effort` retombe à l'arrêt.
-function runner(stride, effort, walking = false) {
+// `suit` : wingsuit dézippée qui flotte derrière lui, de 1 à 0 quand il la range.
+function runner(stride, effort, walking = false, suit = 0) {
   const [swing, bendy, reach, crook, tip] = walking ? [0.5, 0.55, 0.45, 0.3, -1] : [0.85, 1.1, 0.9, 1.2, -9];
   const line = (points, width) => `<path d="M${points.map(p => p.map(n1).join(" ")).join("L")}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const step = ([x, y], length, angle) => [x - length * Math.sin(angle), y + length * Math.cos(angle)];
@@ -256,7 +257,9 @@ function runner(stride, effort, walking = false) {
     const upper = reach * Math.sin(phase) * effort + 0.1, elbow = step([51, 31], 14, upper);
     return line([[51, 31], elbow, step(elbow, 13, upper + 0.2 + crook * effort)], 7);
   };
-  return `<g transform="rotate(${n1(tip * effort)} 53 95)">${arm(stride)}${leg(stride + Math.PI)}
+  const wave = 4 * Math.sin(stride * 1.6) * effort, blow = 1 + 0.5 * effort;
+  const cloth = suit > 0.02 ? `<path d="M52 32Q${n1(60 + 16 * suit * blow)} ${n1(40 + wave * 0.6)} ${n1(56 + 20 * suit * blow)} ${n1(34 + 34 * suit + wave)}Q${n1(56 + 7 * suit)} ${n1(36 + 26 * suit)} 55 ${n1(36 + 42 * suit)}L50 52z" fill="#fff8ec" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>` : "";
+  return `<g transform="rotate(${n1(tip * effort)} 53 95)">${arm(stride)}${leg(stride + Math.PI)}${cloth}
     <rect x="56" y="24" width="11" height="25" rx="5" fill="var(--suit)"/>${line([[51, 30], [53, 52]], 17)}${leg(stride)}${arm(stride + Math.PI)}
     <circle cx="48" cy="12" r="10" fill="currentColor"/><path d="M38.5 11.5H47V16H39.5z" fill="var(--visor)"/></g>`;
 }
@@ -275,7 +278,7 @@ function climber(phase) {
 // et se retrouve éjecté à l'extérieur ; 3. la vitesse monte, la descente double ; 4. il relâche, la voile se redresse
 // la première, il revient dessous en balancier, puis il freine.
 // `spin` : quarts de tour, positif vers sa droite. Il avance toujours dans le sens où regarde la voile.
-function simulate(from, to, spin, seconds) {
+export function simulate(from, to, spin, seconds) {
   const N = 240, dt = seconds / N, full = Math.abs(spin) > 1, side = -Math.sign(spin), steep = full ? 0.9 : 0.62;
   const gate = (g, a, b, soft) => smooth((g - a) / soft) * (1 - smooth((g - b + soft) / soft));
   const follow = (list, seconds) => { let v = 0; return list.map(t => v += (t - v) * Math.min(1, dt / seconds)); };
@@ -362,12 +365,14 @@ export function addJumper(art, spot, scroller, hold = 0) {
   let mode = "jump", time = 0, climbed = 0, peak = 0, low = 1;
   let opened = 0, landed = 0, frame = 0, before = 0, clock = 0, p = 0;
   let route = null; // le 360 du moment
+  let paused = false, suit = 0; // la wingsuit prend la main, puis il finit au sol avec elle
   let ready = 0, speed = 0, pace = 1; // élan au bord, vitesse de chute (1 au maximum), reprise après un arrêt du doigt
   const go = next => { mode = next; time = 0; };
   const reset = () => { go("jump"); p = opened = landed = climbed = ready = speed = 0; peak = 0; };
 
   function draw(now) {
     frame = 0;
+    if (paused) return;
     const box = art.getBoundingClientRect();
     if (!box.width) return;
     const passed = before ? Math.min(40, now - before) : 16, dt = passed / 1000;
@@ -447,7 +452,8 @@ export function addJumper(art, spot, scroller, hold = 0) {
         y = touch.y;
         drape.innerHTML = profile(clamp((landed - 0.08) / 0.8), 68, 1);
         drape.setAttribute("transform", "translate(-2 -23)");
-        legs.innerHTML = runner(gone * 17 * (spot.run ?? RUN) / RUN, smooth(landed / 0.07) * (1 - smooth((u - 0.6) / 0.4)));
+        legs.innerHTML = runner(gone * 17 * (spot.run ?? RUN) / RUN, smooth(landed / 0.07) * (1 - smooth((u - 0.6) / 0.4)), false, suit * (1 - smooth((landed - 0.72) / 0.24)));
+        if (landed >= 1) suit = 0;
         ground = smooth(landed * 4);
         line = `M${n1(goal.x - 9)} ${n1(goal.feet + 1.5)}H${n1(goal.x + 72)}`;
       } else if (opened < 1) {
@@ -567,4 +573,18 @@ export function addJumper(art, spot, scroller, hold = 0) {
   const watcher = new ResizeObserver(() => art.isConnected ? request() : watcher.disconnect());
   watcher.observe(art);
   draw(0);
+  // Pour la wingsuit : il s'efface, puis reprend au moment où il touche le sol.
+  return {
+    pause() { paused = true; root.style.display = "none"; },
+    touch() {
+      if (!last) return null;
+      const box = art.getBoundingClientRect(), text = last.getBoundingClientRect(), scale = Math.max(box.width / 390, box.height / 612);
+      return { x: (text.right - box.left - box.width / 2) / scale + 195 + 21 + (spot.run ?? RUN), y: (text.bottom - box.top) / scale + TOP - 6 - 45 * SIZE };
+    },
+    resume(run) {
+      paused = false; before = 0; hold = 0; root.style.display = "";
+      if (last) { go("jump"); p = TOUCH; opened = peak = low = 1; landed = run ? 0.001 : 1; suit = run ? 1 : 0; } else reset();
+      request();
+    },
+  };
 }
