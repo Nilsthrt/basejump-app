@@ -74,6 +74,7 @@ export function edit(field, jump, jumps, host, done, guide) {
   const input = form.elements.a;
   input?.setAttribute("aria-label", field.name);
   if (form.elements.b) form.elements.b.setAttribute("aria-label", field.type === "wind" ? "Vent maximum" : "Secondes");
+  if (field.type === "track" && value) field.mount(box, value);
   let read = {}; // ce que le fichier choisi a donné
   const file = box.querySelector(".file input");
   if (file) file.onchange = async () => {
@@ -84,7 +85,7 @@ export function edit(field, jump, jumps, host, done, guide) {
       if (chosen.size > 60e6) throw new Error("Ce fichier est trop lourd.");
       const { date, ...found } = field.read(await chosen.text());
       read = found;
-      box.querySelector(".trace").innerHTML = field.draw(found.track);
+      box.querySelector(".trace").innerHTML = field.draw(found.track); field.mount(box, found.track);
       say.textContent = field.say(found); box.querySelector(".file span").textContent = "Changer de fichier";
     } catch (error) { say.textContent = ""; wrong.textContent = error.message; }
     file.value = "";

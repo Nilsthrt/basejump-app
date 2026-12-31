@@ -2,7 +2,8 @@
 // Données OpenStreetMap servies par OpenFreeMap (tuiles vectorielles) et relief ouvert « Terrain Tiles » (AWS),
 // redessinés ici dans les couleurs de l'app. Ce qui a été vu une fois reste lisible sans réseau.
 const { PI, round, floor, ceil, min, max, log2, hypot } = Math;
-const px = lon => (lon + 180) / 360, py = lat => { const a = lat * PI / 180; return (1 - Math.log(Math.tan(a) + 1 / Math.cos(a)) / PI) / 2; };
+export const px = lon => (lon + 180) / 360;
+export const py = lat => { const a = lat * PI / 180; return (1 - Math.log(Math.tan(a) + 1 / Math.cos(a)) / PI) / 2; };
 const ZONE = { x0: px(-5.4), x1: px(17.3), y0: py(51.25), y1: py(41.2) };
 export const START = 512 * 2 ** 5; // la carte simple suffit au-dessus
 export const DEEPEST = 2 ** 25; // environ un mètre par point
@@ -127,7 +128,13 @@ async function tidy() {
   try { const box = await shelf(), keys = await box?.keys(); if (keys?.length > KEEP) for (const k of keys.slice(0, keys.length - KEEP + 300)) await box.delete(k); } catch {}
 }
 
-export function detailMap(request) {
+// Couleurs de la carte. La mer garde celle du ciel, l'eau douce devient bleue pour se repérer.
+export const palette = night => night
+  ? { key: "nuit", land: "#54203f", sea: "#3a1230", water: "#3f7f9c", wood: "#1d2f2a", woodAlpha: 0.38, ice: "#cfd9e6", ink: "#ffd9a0", edge: "#260a20", road: "#c79a80", main: "#f4633a", shade: 0.85 }
+  : { key: "jour", land: "#ffb469", sea: "#ffd9a0", water: "#4f97b4", wood: "#7d8a3a", woodAlpha: 0.3, ice: "#fffaf0", ink: "#3a1230", edge: "#8a4a32", road: "#fff6e6", main: "#f4633a", shade: 0.8 };
+
+// `zone` : la partie du monde à détailler, la nôtre par défaut.
+export function detailMap(request, zone = ZONE) {
   const plan = new Map(), hills = new Map(), board = document.createElement("canvas"), g = board.getContext("2d");
   let made = null, dirty = true, timer = 0, failed = 0, loading = 0;
   if ("caches" in self) setTimeout(tidy, 4000);
@@ -150,7 +157,7 @@ export function detailMap(request) {
     for (let up = 0; !data && up < 5 && z - up > 4; ) { up++; const one = store.get(`${z - up}/${x >> up}/${y >> up}`); if (one?.data) return { data: one.data, z: z - up, x: x >> up, y: y >> up }; }
     return data && { data, z, x, y };
   }
-  function* cells(z, a) { const n = 2 ** z; for (let y = floor(a.y0 * n); y <= floor(a.y1 * n); y++) for (let x = floor(a.x0 * n); x <= floor(a.x1 * n); x++) if ((x + 1) / n > ZONE.x0 && x / n < ZONE.x1 && (y + 1) / n > ZONE.y0 && y / n < ZONE.y1) yield [x, y]; }
+  function* cells(z, a) { const n = 2 ** z; for (let y = floor(a.y0 * n); y <= floor(a.y1 * n); y++) for (let x = floor(a.x0 * n); x <= floor(a.x1 * n); x++) if ((x + 1) / n > zone.x0 && x / n < zone.x1 && (y + 1) / n > zone.y0 && y / n < zone.y1) yield [x, y]; }
 
   // Dessine le fond pour cette vue, un peu plus large que l'écran, afin de glisser dessus sans tout refaire.
   function make(view, W, H, dpr, color) {

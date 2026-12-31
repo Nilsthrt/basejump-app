@@ -4,7 +4,7 @@ import { spots, statuses } from "./spots.js";
 import { objects } from "./sections.js";
 import { hasFiche, openFiche } from "./fiche.js";
 import { mark } from "./curseurs.js";
-import { detailMap, inZone, DEEPEST } from "./detail.js";
+import { detailMap, inZone, palette, DEEPEST } from "./detail.js";
 import { jumpedPlaces, pinPlace, openSpot, spotOwner, about } from "./messpots.js";
 import { mountMedias } from "./medias.js";
 import { openJump } from "./saut.js";
@@ -92,10 +92,7 @@ export function spotsMap(root) {
   try { only = localStorage.getItem("basejump:carte") === "miens"; } catch {}
   let stirred = 0;
   const detail = detailMap(later => request(later)), credit = root.querySelector(".credit");
-  // Couleurs de la carte détaillée. La mer garde celle du ciel, l'eau douce devient bleue pour se repérer.
-  const look = night => night
-    ? { key: "nuit", land: "#54203f", sea: "#3a1230", water: "#3f7f9c", wood: "#1d2f2a", woodAlpha: 0.38, ice: "#cfd9e6", ink: "#ffd9a0", edge: "#260a20", road: "#c79a80", main: "#f4633a", shade: 0.85 }
-    : { key: "jour", land: "#ffb469", sea: "#ffd9a0", water: "#4f97b4", wood: "#7d8a3a", woodAlpha: 0.3, ice: "#fffaf0", ink: "#3a1230", edge: "#8a4a32", road: "#fff6e6", main: "#f4633a", shade: 0.8 };
+  const look = palette;
   function refresh() {
     own = null;
     if (only) { const found = jumpedPlaces(); lost = found.lost; own = found.list.map(q => q.lat == null ? q : { ...q, x: px(q.lon), y: py(q.lat) }); }

@@ -10,7 +10,7 @@ import { spots } from "./spots.js";
 import { details } from "./details.js";
 import { scenes } from "./scenes.js";
 import { addJumper } from "./jumper.js";
-import { readTrace, drawTrack, tidyTrack } from "./trace.js";
+import { readTrace, drawTrack, mountTrack, tidyTrack } from "./trace.js";
 
 const duration = s => {
   const m = Math.floor(s / 60), r = Math.round((s - m * 60) * 10) / 10;
@@ -38,7 +38,7 @@ export const FIELDS = [
   // Demandé juste après Earth, corrigé dans « Modifier ». Ouvre le mode wingsuit d'Earth.
   { key: "flight", name: "Wingsuit", type: "check", yes: "Wingsuit", fits: j => j.object === "earth" },
   // La trace remplit les chiffres du vol. Ils restent tous modifiables.
-  { key: "track", name: "Trace GPS", type: "track", fits: flies, read: readTrace, draw: drawTrack, show: () => "Ajoutée",
+  { key: "track", name: "Trace GPS", type: "track", fits: flies, read: readTrace, draw: drawTrack, mount: mountTrack, show: () => "Ajoutée",
     say: r => `${duration(r.air)} de vol, ${fr(r.distance)}\u00a0m parcourus, ${fr(r.drop)}\u00a0m de dénivelé, ${fr(r.speed)}\u00a0km/h au maximum. Tu pourras tout corriger ensuite.` },
   { key: "wing", name: "Wingsuit", title: "Modèle de wingsuit", zone: "details", type: "text", hint: "Modèle", quick: () => offers("suit"), fits: flies },
   { key: "line", name: "Ligne", title: "Ligne suivie", zone: "details", type: "text", hint: "Nom ou repère de la ligne", fits: flies },
@@ -245,6 +245,7 @@ export function openJump(id, host, { close } = {}) {
       <div data-medias></div>
       ${left ? `<button type="button" class="more quiet" data-fill>Ajouter des détails</button>` : ""}
       ${memory}<p class="wrong" role="alert">${message}</p>${fresh ? '<button type="button" class="keep" data-save>Enregistrer le saut</button>' : totals(jump, data.jumps)}`;
+    if (flies(jump) && jump.track) mountTrack(body, jump.track);
     mountMedias(body.querySelector("[data-medias]"), `saut:${jump.id}`, host, { draft: fresh, changed: () => { touched = true; sure = false; } });
   }
   const leave = saved => { if (fresh && !saved) dropMedias(owner); tint(plainTheme); end(); close?.(changed); };
