@@ -126,8 +126,8 @@ export function edit(field, jump, jumps, host, done, guide) {
     else if ("prev" in b.dataset) { event.stopPropagation(); end(); guide.back(); }
     else if ("stop" in b.dataset) { stop = true; form.requestSubmit(); }
     else if (b.dataset.kind) finish({ object: b.dataset.kind });
-    // Toucher le choix déjà fait l'enlève.
-    else if (b.dataset.choice) finish({ [field.key]: b.dataset.choice === value ? undefined : b.dataset.choice });
+    // Toucher le choix déjà fait l'enlève ; pas à pas, il le confirme.
+    else if (b.dataset.choice) finish({ [field.key]: b.dataset.choice === value && !guide ? undefined : b.dataset.choice });
     else if (b.dataset.color) {
       // Deux au plus : la troisième remplace la plus ancienne.
       b.setAttribute("aria-pressed", !picked.includes(b.dataset.color));
@@ -190,15 +190,16 @@ export function edit(field, jump, jumps, host, done, guide) {
 
 // Saisie pas à pas : un champ par écran, « Suivant » passe ce qu'on ne sait pas.
 // `item()` rend l'objet à jour, `list()` ceux du même genre, `apply(change)` garde la réponse.
-// `ready()` vrai après le lieu : le spot a tout prérempli, on ne demande plus rien.
+// `ready()` vrai après le lieu : ce spot existe déjà, on ouvre directement sa fiche.
 // Retour revient à la question d'avant ; à la première, `quit` abandonne la création.
 export function guide(fields, { item, list, host, apply, done, ready, quit = () => done("") }) {
   const past = [];
   const step = n => edit(fields[n], item(), list(), host, (change, stop) => {
     const ok = apply(change);
+    // Un spot connu remplit la suite : chaque question reste posée, avec sa réponse déjà là, à garder ou à changer.
     let next = n + 1;
-    // La hauteur vient d'être remplie par le spot : inutile de la redemander.
-    while (fields[n].key === "place" && fields[next] && item()[fields[next].key] != null) next++;
+    // La catégorie, elle, vient avec le lieu.
+    while (fields[next]?.type === "kind" && item()[fields[next].key] != null) next++;
     if (ok && fields[n].key === "place" && ready?.()) return done("");
     if (ok && !stop && next < fields.length) { past.push(n); step(next); } else done(ok ? "" : refused);
   }, { at: n + 1, of: fields.length, back: () => past.length ? step(past.pop()) : quit() });

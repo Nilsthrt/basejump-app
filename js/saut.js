@@ -126,7 +126,7 @@ export function openJump(id, host, { close } = {}) {
     : data.jumps.find(j => j.id === id);
   let owner = `saut:${jump.id}`;
   if (fresh) sweepDrafts();
-  let changed = false, touched = false, sure = false, filled = false, keep = null;
+  let changed = false, touched = false, sure = false, keep = null;
   const { box, end } = overlay(host, "saut", "");
   const plainTheme = tinted();
 
@@ -160,7 +160,7 @@ export function openJump(id, host, { close } = {}) {
     if (fresh && "place" in change && change.place !== jump.place) for (const k in auto) if (jump[k] === auto[k] && !(k in change)) change = { ...change, [k]: undefined };
     // Un spot retenu remplit le saut. Sur un saut déjà noté, il ne complète que ce qui manque.
     const spot = change.place && change.place !== jump.place && presetFor(change.place);
-    if ("place" in change) { filled = Boolean(spot); keep = null; }
+    if ("place" in change) keep = null;
     if (spot) change = { ...change, ...Object.fromEntries(STAYS.filter(k => spot[k] != null && (fresh || jump[k] == null || k === "object")).map(k => [k, spot[k]])) };
     if (fresh && "place" in change && change.place !== jump.place) auto = Object.fromEntries(Object.entries(change).filter(([k, v]) => k !== "place" && k !== "object" && v !== undefined));
     const next = { ...jump, ...change };
@@ -170,7 +170,7 @@ export function openJump(id, host, { close } = {}) {
     return touched = true;
   }
   const drop = () => askDelete([jump.id], host, () => { changed = true; leave(); });
-  const tools = { item: () => jump, list: () => data.jumps, host, apply, done: message => draw(message), ready: () => filled };
+  const tools = { item: () => jump, list: () => data.jumps, host, apply, done: message => draw(message) };
   // Le décor de la catégorie, le même que sur sa page. Redessiné seulement si elle change.
   function hero(el, jump) {
     const scene = scenes[jump.object], top = el.querySelector(".hero");
@@ -222,7 +222,7 @@ export function openJump(id, host, { close } = {}) {
     const b = event.target.closest("button");
     if (!b) return;
     // Retour à la première question : on rechoisit la catégorie, ou on quitte.
-    if (b.dataset.pick) { apply({ object: b.dataset.pick }); draw(); guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")], { ...tools, quit: () => { jump = { ...blank }; auto = {}; touched = sure = filled = false; keep = null; draw(); } }); }
+    if (b.dataset.pick) { apply({ object: b.dataset.pick }); draw(); guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")], { ...tools, quit: () => { jump = { ...blank }; auto = {}; touched = sure = false; keep = null; draw(); } }); }
     else if (b.dataset.field) edit(FIELDS[b.dataset.field], jump, data.jumps, host, change => draw(apply(change) ? "" : refused));
     else if ("fill" in b.dataset) guide([...missing()].sort((a, c) => (c.key === "place") - (a.key === "place")), tools);
     else if ("modify" in b.dataset) modify(FIELDS, { ...tools, remove: fresh ? null : { ask: "Supprimer ce saut", now: drop } });
@@ -261,7 +261,7 @@ export function openJump(id, host, { close } = {}) {
       // L'ancien saut devient le voisin d'en face, sans être redessiné.
       near.set(-way, { jump, el: old }); old.inert = true; old.style.left = `${-way * 100}%`; old.querySelector(".body").scrollTop = 0;
       cur = el; cur.inert = false; cur.style.left = ""; track.prepend(cur);
-      jump = next; owner = `saut:${next.id}`; keep = null; filled = sure = false;
+      jump = next; owner = `saut:${next.id}`; keep = null; sure = false;
       move(0); shade(); later();
     }
     box.addEventListener("pointerdown", event => {
