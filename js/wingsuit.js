@@ -2,7 +2,7 @@
 // revient, fait sa ressource, ouvre et se pose à côté du dernier saut.
 // D'après la pratique : on se penche et on pousse vers l'avant, bras fermés, sans se cambrer ; on pique, les ailes prennent
 // l'air, on redresse. Pour ouvrir, on cabre jusqu'à perdre sa vitesse, les deux mains vont ensemble dans le dos,
-// on lance l'extracteur juste avant le sommet, puis on dézippe ses bras pour attraper les commandes.
+// on lance l'extracteur juste avant le sommet. Voile ouverte, on dézippe un bras puis l'autre, et on prend les commandes.
 import { SIZE, HUB, clamp, smooth, mix, n1, at, calm, hanging, stroke, lean3, canopy, simulate } from "./jumper.js";
 
 const WING = "#fff8ec";
@@ -30,6 +30,7 @@ const ARM = {
   closed: n => [[n * 11, 13, -5], [n * 13, 27, -7]],
   offer: n => [[n * 17, 9, 5], [n * 25, 1, 13]],
   reach: n => [[n * 16, 11, -7], [n * 6, 25, -11]],
+  ready: n => [[n * 17, 10, 3], [n * 25, 14, 11]],
   toss: n => [[n * 18, 5, -6], [n * 32, 8, -10]],
 };
 const armTo = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
@@ -120,9 +121,9 @@ const ground = x => x < 266 ? mix(342, 316, (x - 190) / 76) : mix(316, 304, (x -
 const OUT = [[0, 175, 326, 0], [0.3, 156, 329, 0], [0.65, 138, 343, 2], [1.1, 120, 374, 9], [1.5, 108, 411, 24], [1.9, 101, 446, 45], [2.35, 101, 474, 70], [2.8, 119, 491, 92], [3.25, 163, 500, 106], [3.7, 229, 505, 114], [4.15, 305, 510, 118], [4.7, 415, 518, 120]];
 const BACK = [[0, 415, 640, 110], [0.4, 348, 655, 104], [0.8, 291, 659, 98], [1.15, 255, 643, 92], [1.5, 231, 614, 86], [1.9, 217, 592, 80]];
 const near = z => 1 + z / 100;            // plus il s'approche, plus il est grand
-const PUSH = 0.62, CHUTE = 1.7, SAIL = 3, NEAR = 1.4; // élan, ouverture et vol sous voile, en secondes
+const PUSH = 0.62, CHUTE = 1.7, SAIL = 3, FREE = 1.9, NEAR = 1.5; // élan, ouverture et vol sous voile, en secondes
 const T = {}; let clock = 0;
-for (const [name, length] of [["dress", 4.7], ["walk", 0.72], ["push", PUSH], ["out", 4.62], ["gone", 0.45], ["back", 1.72], ["open", CHUTE], ["sail", SAIL]]) { T[name] = clock; clock += length; }
+for (const [name, length] of [["dress", 4.7], ["walk", 0.72], ["push", PUSH], ["out", 4.62], ["gone", 0.45], ["back", 1.72], ["open", CHUTE], ["free", FREE], ["sail", SAIL]]) { T[name] = clock; clock += length; }
 const END = clock;
 
 const CLIFF = "M430 300 266 316 190 342 246 384 266 456 322 502 306 596 358 650 336 750 280 844H430z";
@@ -140,7 +141,7 @@ export function addWingsuit(art, jumper, scroller) {
     <g style="color:#3a1230;--suit:#f4633a;--visor:#ffd9a0;--wing:${WING}"><g id="wing-all"></g></g>
     <g class="light" clip-path="url(#wing-dark)" style="color:#ffd9a0;--suit:#f4633a;--visor:#3a1230;--wing:${WING}"><use href="#wing-all"/></g>`;
   const man = root.querySelector("#wing-all"), shade = root.querySelector(".shade"), light = root.querySelector(".light");
-  let time = -1, before = 0, frame = 0, sail = null, touch = null;
+  let time = -1, before = 0, frame = 0, sail = null, touch = null, lift = 0;
 
   // Cadrage : il se rapproche pour l'habillage, sans jamais sortir du décor.
   function camera(zoom, x, y) {
@@ -222,9 +223,9 @@ export function addWingsuit(art, jumper, scroller) {
       let arm = armTo(ARM.spread(n), ARM.reach(n), during(0, 0.13));
       arm = armTo(arm, ARM.toss(n), n < 0 ? during(0.15, 0.22) : during(0.17, 0.27));
       arm = armTo(arm, ARM.spread(n), during(0.28, 0.42) * 0.8);
-      return armTo(arm, hanging(n, 0), up);
+      return armTo(arm, ARM.ready(n), up);
     });
-    const pose = { turn, prone, high, arms, zip: [1 - during(0.72, 0.9), 1 - during(0.72, 0.9)], legs: mix(15, 7, during(0.55, 0.85)), knee: 0.5 * during(0.04, 0.2) * (1 - during(0.6, 0.85)), flap: Math.sin(s * 15) };
+    const pose = { turn, prone, high, arms, zip: [1, 1], legs: mix(15, 8, during(0.55, 0.85)), knee: 0.5 * during(0.04, 0.2) * (1 - during(0.6, 0.85)), flap: Math.sin(s * 15) };
     const see = eye(pose), hand = see(arms[0][1]), sack = see([0, 14, -12]);
     const stretch = mix(0.1, 1, during(0.36, 0.56)), fill = clamp((o - 0.57) / 0.34), spread = 0.09 + 0.1 * during(0.5, 0.64) + 0.81 * smooth(fill) + 0.07 * Math.sin(Math.PI * clamp((o - 0.86) / 0.14));
     // Tout part dans le vent relatif, derrière lui, puis se redresse à mesure qu'il passe sous la voile.
@@ -240,13 +241,31 @@ export function addWingsuit(art, jumper, scroller) {
     return { x, y, size, art: rig + flyer(pose) + held };
   }
   const last0 = gliding(home, 1.72, false).pose;
-  const high0 = opening(1).y;
-  // 6. Sous voile, les bras dézippés, la combinaison flotte. Un quart de tour, puis il freine.
+  const high0 = opening(1).y, sink = 40, UNZIP = [[1, 0.12, 0.8], [-1, 0.84, 1.5]]; // [côté, début, fin]
+  // 6. La voile vole seule, bien droite. Il dézippe une aile du poignet à l'épaule, puis l'autre, et monte aux commandes.
+  function freeing(t) {
+    const drift = Math.sin(t * 2.4) * 0.035 * smooth(t / 0.4) * (1 - smooth((t - 1.4) / 0.5)), zip = [1, 1], up = span(t, 1.46, FREE);
+    const arms = [-1, 1].map(n => ARM.ready(n));
+    for (const [n, from, to] of UNZIP) {
+      const i = n < 0 ? 0 : 1, show = span(t, from - 0.12, from + 0.16) * (1 - span(t, to - 0.06, to + 0.16)), pull = span(t, from + 0.17, to - 0.05);
+      zip[i] = 1 - pull;
+      arms[i] = armTo(arms[i], ARM.offer(n), show);
+      const grip = onArm(n, ARM.offer(n), Math.max(0.08, zip[i]));
+      arms[1 - i] = armTo(arms[1 - i], bend(-n, [grip[0], grip[1] + 1, grip[2] + 3], 0.8), show);
+    }
+    const hands = [-1, 1].map((n, i) => armTo(arms[i], hanging(n, 0), up)), sway = { turn: 0, bank: drift, dive: 0 };
+    const [x, y] = lean3([0, 0, 0], drift, 0, HUB), hang = { bank: drift * 1.3, dive: 0, trail: 0, at: [x, y] };
+    const pose = { turn: 0, prone: 0, hang, arms: hands, zip, legs: 8, look: 0.8 * span(t, 0, 0.2) * (1 - span(t, 1.4, 1.6)), flap: Math.sin(t * 9), step: [[3 + 2 * Math.sin(t * 3), 0], [6 - 2 * Math.sin(t * 3), 1]] }, see = eye(pose);
+    // Les commandes restent accrochées aux élévateurs tant qu'il ne les a pas prises.
+    const held = hands.map((m, i) => { const rest = see([(i ? 1 : -1) * 13, -36, 4]), hand = see(m[1]); return up > 0.9 ? lerp(rest, hand, (up - 0.9) * 10) : rest; });
+    return { x: lane, y: high0 + sink * t, size: NEAR, art: canopy({ turn: 0, tilt: sway, right: 0, left: 0, spread: 1, stretch: 1, hands: held }) + flyer(pose) };
+  }
+  // 7. Sous voile, les bras dézippés, la combinaison flotte. Un quart de tour, puis il freine.
   function sailing(g) {
     const now = sail(g), flare = smooth((g - 0.84) / 0.13), inside = 0.9 * now.pull, a = now.sail.turn * Math.PI / 2, [x, y, z] = lean3([0, 0, 0], now.sail.bank, now.sail.dive, HUB);
     const hang = { bank: now.load.bank, dive: now.sail.dive, trail: now.load.trail, at: [x * Math.cos(a) - z * Math.sin(a), y] };
     const right = flare, left = Math.max(inside, flare), arms = [hanging(-1, right), hanging(1, left)], pose = { turn: now.load.turn, prone: 0, hang, arms, zip: [0, 0], legs: 7, flap: Math.sin(g * 19), step: [[3 + 7 * flare, 0], [8 + 9 * flare, 2]] }, see = eye(pose);
-    return { x: now.x, y: mix(high0, touch.y - 23 * SIZE, now.y), size: mix(NEAR, 1, smooth(g / 0.85)), art: canopy({ turn: now.sail.turn, tilt: now.sail, right, left, spread: 1, stretch: 1, hands: arms.map(m => see(m[1])) }) + flyer(pose) };
+    return { x: now.x, y: mix(high0 + sink * FREE, touch.y - 23 * SIZE - lift, now.y), size: mix(NEAR, 1, smooth(g / 0.85)), art: canopy({ turn: now.sail.turn, tilt: now.sail, right, left, spread: 1, stretch: 1, hands: arms.map(m => see(m[1])) }) + flyer(pose) };
   }
 
   function draw(now) {
@@ -267,22 +286,30 @@ export function addWingsuit(art, jumper, scroller) {
       const t = time - T.back, f = gliding(home, t, false);
       art1 = trails(home, t, false, 0.9 * (1 - span(t, 1.3, 1.7))) + place(f.now.x, f.now.y, f.size, f.art);
       shadow = place(f.now.x + 30, f.now.y + 30, f.size * 0.72, f.art);
-    } else if (time < T.sail) { const f = opening((time - T.open) / CHUTE); art1 = place(f.x, f.y, f.size, f.art); }
+    } else if (time < T.free) { const f = opening((time - T.open) / CHUTE); art1 = place(f.x, f.y, f.size, f.art); }
+    else if (time < T.sail) { const f = freeing(time - T.free); art1 = place(f.x, f.y, f.size, f.art); }
     else if (time < END) { const f = sailing((time - T.sail) / SAIL); art1 = place(f.x, f.y, f.size, f.art); }
     else return stop(true);
     // Sur la falaise, il reste sombre : seul le vol passe devant la roche.
     light.style.display = time < T.out + 0.6 ? "none" : "";
-    man.innerHTML = art1; shade.innerHTML = shadow;
+    const up = time < T.back ? "" : `translate(0 ${lift.toFixed(2)})`;
+    man.innerHTML = `<g transform="${up}">${art1}</g>`; shade.innerHTML = `<g transform="${up}">${shadow}</g>`;
 
-    // Le regard : près de lui quand il s'habille, puis le décor entier.
+    // Le regard : près de lui quand il s'habille, le décor entier pendant le vol, puis de nouveau près pour le voir dézipper ses bras.
     const intro = span(time, 0, 0.95) * (1 - span(time, T.push + 0.25, T.out + 1.25));
-    camera(1 + 1.9 * intro, 214, mix(232, 272, intro));
-    if (scroller) { const seen = 1 - span(time, 0, 0.5) + span(time, T.sail - 0.1, T.sail + 0.8); scroller.style.opacity = seen.toFixed(2); }
+    const close = span(time, T.free - 0.95, T.free + 0.05) * (1 - span(time, T.sail - 0.25, T.sail + 0.75));
+    if (close > 0) {
+      const low = lift + (time < T.free ? opening((time - T.open) / CHUTE).y : time < T.sail ? high0 + sink * (time - T.free) : sailing((time - T.sail) / SAIL).y);
+      camera(1 + 1.35 * close, mix(195, lane, close), mix(232, low - 98, close));
+    } else camera(1 + 1.9 * intro, 214, mix(232, 272, intro));
+    // De près, la falaise se fond en haut au lieu d'être coupée net.
+    art.style.webkitMaskImage = art.style.maskImage = close > 0 ? `linear-gradient(rgba(0,0,0,${(1 - close).toFixed(2)}), #000 56px)` : "";
+    if (scroller) { const seen = 1 - span(time, 0, 0.5) + span(time, T.sail + 0.15, T.sail + 0.95); scroller.style.opacity = seen.toFixed(2); }
     frame = requestAnimationFrame(draw);
   }
   function stop(run = false) {
     cancelAnimationFrame(frame); time = -1; before = 0; frame = 0;
-    art.setAttribute("viewBox", full); root.remove();
+    art.setAttribute("viewBox", full); art.style.webkitMaskImage = art.style.maskImage = ""; root.remove();
     if (scroller) { scroller.style.opacity = scroller.style.pointerEvents = scroller.style.overflowY = ""; }
     jumper.resume(run);
     button?.setAttribute("aria-pressed", "false");
@@ -294,6 +321,8 @@ export function addWingsuit(art, jumper, scroller) {
     if (calm.matches) return;
     if (scroller) { scroller.scrollTop = scroller.scrollHeight; scroller.style.pointerEvents = "none"; scroller.style.overflowY = "hidden"; }
     touch = jumper.touch() ?? { x: 176, y: 780 };
+    // Plus l'écran est court, plus il revient haut : il garde toujours la même hauteur sous voile.
+    lift = touch.y - 23 * SIZE - 132 - (high0 + sink * FREE);
     sail = simulate(lane, touch.x, 1, SAIL);
     jumper.pause(); art.append(root);
     time = 0; before = 0; button.setAttribute("aria-pressed", "true");
