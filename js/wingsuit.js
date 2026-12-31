@@ -119,9 +119,9 @@ function route(keys) {
 const EDGE = [198, 339], DRESS = 238;      // le bord de la falaise, et l'endroit où il s'habille
 const ground = x => x < 266 ? mix(342, 316, (x - 190) / 76) : mix(316, 304, (x - 266) / 124);
 const OUT = [[0, 175, 326, 0], [0.3, 156, 329, 0], [0.65, 138, 343, 2], [1.1, 120, 374, 9], [1.5, 108, 411, 24], [1.9, 101, 446, 45], [2.35, 101, 474, 70], [2.8, 119, 491, 92], [3.25, 163, 500, 106], [3.7, 229, 505, 114], [4.15, 305, 510, 118], [4.7, 415, 518, 120]];
-const BACK = [[0, 415, 640, 110], [0.4, 348, 655, 104], [0.8, 291, 659, 98], [1.15, 255, 643, 92], [1.5, 231, 614, 86], [1.9, 217, 592, 80]];
+const BACK = [[0, 408, 643, 46], [0.4, 346, 655, 43], [0.8, 291, 658, 40], [1.15, 256, 645, 37], [1.5, 232, 618, 34], [1.9, 217, 597, 32]];
 const near = z => 1 + z / 100;            // plus il s'approche, plus il est grand
-const PUSH = 0.62, CHUTE = 1.5, SAIL = 2.3, FREE = 1.2, NEAR = 1.7; // élan, ouverture et vol sous voile, en secondes
+const PUSH = 0.62, CHUTE = 1.5, SAIL = 1.8, FREE = 1.2, NEAR = 1.25; // élan, ouverture et vol sous voile, en secondes
 const DRESSED = 1.37, GLIDE = 1.2, RETURN = 1.15, HANDS = 1.9 / FREE; // rythme de l'habillage, du vol devant la falaise, du retour et du dézippage
 const T = {}; let clock = 0;
 for (const [name, length] of [["dress", 4.7 / DRESSED], ["walk", 0.62], ["push", PUSH], ["out", 4.62 / GLIDE], ["gone", 0.3], ["back", 1.72 / RETURN], ["open", CHUTE], ["free", FREE], ["sail", SAIL]]) { T[name] = clock; clock += length; }
@@ -301,7 +301,7 @@ export function addWingsuit(art, jumper, scroller) {
     // Le regard : près de lui quand il s'habille, puis le décor entier.
     const intro = span(time, 0, 0.95) * (1 - span(time, T.push + 0.25, T.out + 1.25));
     camera(1 + 1.9 * intro, 214, mix(232, 272, intro));
-    if (scroller) { const seen = 1 - span(time, 0, 0.5) + span(time, T.sail - 0.3, T.sail + 0.5); scroller.style.opacity = seen.toFixed(2); }
+    if (scroller) { const seen = 1 - span(time, 0, 0.5) + span(time, T.gone - 0.45, T.back + 0.25); scroller.style.opacity = seen.toFixed(2); }
     frame = requestAnimationFrame(draw);
   }
   function stop(run = false) {
@@ -319,7 +319,7 @@ export function addWingsuit(art, jumper, scroller) {
     if (scroller) { scroller.scrollTop = scroller.scrollHeight; scroller.style.pointerEvents = "none"; scroller.style.overflowY = "hidden"; }
     touch = jumper.touch() ?? { x: 176, y: 780 };
     // Plus l'écran est court, plus il revient haut : il garde toujours la même hauteur sous voile.
-    lift = touch.y - 23 * SIZE - 132 - (high0 + sink * FREE);
+    lift = touch.y - 23 * SIZE - 72 - (high0 + sink * FREE);
     sail = simulate(lane, touch.x, 1, SAIL);
     jumper.pause(); art.append(root);
     time = 0; before = 0; button.setAttribute("aria-pressed", "true");
