@@ -112,7 +112,7 @@ function route(keys) {
   return { pos, end, at(t) {
     const [x, y, near] = pos(t), v = speed(t), rate = (cap(Math.min(end, t + 0.16)) - cap(Math.max(0, t - 0.16))) / 0.32;
     // Tourner vers sa gauche fait baisser l'aile gauche.
-    return { x, y, near, turn: cap(t) / (Math.PI / 2), fall: Math.atan2(v[1], Math.hypot(v[0], v[2])) / (Math.PI / 2), roll: Math.max(-1, Math.min(1, rate * 0.42)) };
+    return { x, y, near, turn: cap(t) / (Math.PI / 2), fall: Math.atan2(v[1], Math.hypot(v[0], v[2])) / (Math.PI / 2), roll: Math.max(-0.7, Math.min(0.7, -rate * 0.3)) };
   } };
 }
 
@@ -121,10 +121,10 @@ const ground = x => x < 266 ? mix(342, 316, (x - 190) / 76) : mix(316, 304, (x -
 const OUT = [[0, 175, 326, 0], [0.3, 156, 329, 0], [0.65, 138, 343, 2], [1.1, 120, 374, 9], [1.5, 108, 411, 24], [1.9, 101, 446, 45], [2.35, 101, 474, 70], [2.8, 119, 491, 92], [3.25, 163, 500, 106], [3.7, 229, 505, 114], [4.15, 305, 510, 118], [4.7, 415, 518, 120]];
 const BACK = [[0, 415, 640, 110], [0.4, 348, 655, 104], [0.8, 291, 659, 98], [1.15, 255, 643, 92], [1.5, 231, 614, 86], [1.9, 217, 592, 80]];
 const near = z => 1 + z / 100;            // plus il s'approche, plus il est grand
-const PUSH = 0.62, CHUTE = 1.5, SAIL = 2.6, FREE = 1.35, NEAR = 1.7; // élan, ouverture et vol sous voile, en secondes
-const DRESSED = 1.27, GLIDE = 1.1, HANDS = 1.9 / FREE; // rythme de l'habillage, du vol devant la falaise et du dézippage
+const PUSH = 0.62, CHUTE = 1.5, SAIL = 2.3, FREE = 1.2, NEAR = 1.7; // élan, ouverture et vol sous voile, en secondes
+const DRESSED = 1.37, GLIDE = 1.2, RETURN = 1.15, HANDS = 1.9 / FREE; // rythme de l'habillage, du vol devant la falaise, du retour et du dézippage
 const T = {}; let clock = 0;
-for (const [name, length] of [["dress", 4.7 / DRESSED], ["walk", 0.62], ["push", PUSH], ["out", 4.62 / GLIDE], ["gone", 0.35], ["back", 1.72], ["open", CHUTE], ["free", FREE], ["sail", SAIL]]) { T[name] = clock; clock += length; }
+for (const [name, length] of [["dress", 4.7 / DRESSED], ["walk", 0.62], ["push", PUSH], ["out", 4.62 / GLIDE], ["gone", 0.3], ["back", 1.72 / RETURN], ["open", CHUTE], ["free", FREE], ["sail", SAIL]]) { T[name] = clock; clock += length; }
 const END = clock;
 
 const CLIFF = "M430 300 266 316 190 342 246 384 266 456 322 502 306 596 358 650 336 750 280 844H430z";
@@ -266,7 +266,8 @@ export function addWingsuit(art, jumper, scroller) {
   function sailing(g) {
     const now = sail(g), flare = smooth((g - 0.84) / 0.13), inside = 0.9 * now.pull, a = now.sail.turn * Math.PI / 2, [x, y, z] = lean3([0, 0, 0], now.sail.bank, now.sail.dive, HUB);
     const hang = { bank: now.load.bank, dive: now.sail.dive, trail: now.load.trail, at: [x * Math.cos(a) - z * Math.sin(a), y] };
-    const right = flare, left = Math.max(inside, flare), arms = [hanging(-1, right), hanging(1, left)], pose = { turn: now.load.turn, prone: 0, hang, arms, zip: [0, 0], legs: 7, flap: Math.sin(g * 19), step: [[3 + 7 * flare, 0], [8 + 9 * flare, 2]] }, see = eye(pose);
+    // Il part vers sa droite : c'est la commande droite qui descend.
+    const right = Math.max(inside, flare), left = flare, arms = [hanging(-1, right), hanging(1, left)], pose = { turn: now.load.turn, prone: 0, hang, arms, zip: [0, 0], legs: 7, flap: Math.sin(g * 19), step: [[3 + 7 * flare, 0], [8 + 9 * flare, 2]] }, see = eye(pose);
     return { x: now.x, y: mix(high0 + sink * FREE, touch.y - 23 * SIZE - lift, now.y), size: mix(NEAR, 1, smooth(g / 0.85)), art: canopy({ turn: now.sail.turn, tilt: now.sail, right, left, spread: 1, stretch: 1, hands: arms.map(m => see(m[1])) }) + flyer(pose) };
   }
 
@@ -285,7 +286,7 @@ export function addWingsuit(art, jumper, scroller) {
       if (t > 2.5) shadow = place(f.now.x + 26, f.now.y + 34, f.size * 0.72, f.art);
     } else if (time < T.back) art1 = "";
     else if (time < T.open) {
-      const t = time - T.back, f = gliding(home, t, false);
+      const t = (time - T.back) * RETURN, f = gliding(home, t, false);
       art1 = trails(home, t, false, 0.9 * (1 - span(t, 1.3, 1.7))) + place(f.now.x, f.now.y, f.size, f.art);
       shadow = place(f.now.x + 30, f.now.y + 30, f.size * 0.72, f.art);
     } else if (time < T.free) { const f = opening((time - T.open) / CHUTE); art1 = place(f.x, f.y, f.size, f.art); }
