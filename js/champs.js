@@ -57,16 +57,17 @@ export function edit(field, jump, jumps, host, done, guide) {
   const control = {
     number: () => `<input name="a" type="text" inputmode="numeric" value="${value}">`,
     metres: () => `<label class="unit"><input name="a" type="text" inputmode="decimal" value="${value ?? ""}"><span>mètres</span></label><p>La paroi, avant le premier relief.</p>`,
-    size: () => `<label class="unit"><input name="a" type="text" inputmode="decimal" value="${value ?? ""}"><span>${field.unit}</span></label>`,
+    size: () => `<label class="unit"><input name="a" type="text" inputmode="decimal" value="${value ?? ""}"><span>${field.unit}</span></label>${field.note ? `<p>${field.note}</p>` : ""}`,
     colors: () => `<div class="colors">${Object.entries(COLORS).map(([id, [name, hex]]) => `<button type="button" data-color="${id}" aria-pressed="${(value ?? []).includes(id)}"><i style="background:${hex}"></i>${name}</button>`).join("")}</div><p>Une ou deux couleurs.</p>`,
     date: () => `<input name="a" type="date" value="${value ?? ""}">`,
     kind: () => `<div class="kinds">${objects.map(k => `<button type="button" data-kind="${k.id}" aria-pressed="${k.id === value}">${k.title}</button>`).join("")}</div>`,
+    yesno: () => `<div class="kinds">${field.of.map(o => `<button type="button" data-choice="${o}">${o}</button>`).join("")}</div>`,
     choice: () => `<div class="kinds">${field.of.map(o => `<button type="button" data-choice="${o}" aria-pressed="${o === value}">${o}</button>`).join("")}</div>`,
     duration: () => `<div class="pair"><label class="unit"><input name="a" type="text" inputmode="numeric" value="${value == null ? "" : Math.floor(value / 60) || ""}"><span>min</span></label><label class="unit"><input name="b" type="text" inputmode="decimal" value="${value == null ? "" : fr(Math.round((value % 60) * 10) / 10)}"><span>s</span></label></div>`,
     wind: () => `<div class="pair"><label class="unit"><span>de</span><input name="a" type="text" inputmode="decimal" value="${value?.[0] ?? ""}"></label><label class="unit"><span>à</span><input name="b" type="text" inputmode="decimal" value="${value?.[1] ?? ""}"><span>km/h</span></label></div>`,
     long: () => `<textarea name="a" maxlength="2000" placeholder="${field.hint ?? ""}">${safe(value ?? "")}</textarea>`,
   }[field.type] ?? (() => `<input name="a" type="text" maxlength="${field.max ?? 120}" autocomplete="off" enterkeyhint="done" placeholder="${field.hint ?? ""}" value="${safe(value ?? "")}">`);
-  const { box, end } = overlay(host, "edit", `<form><div class="top">${guide ? `<button type="button" class="back" data-prev>${arrow}Retour</button>` : '<button type="button" data-cancel>Annuler</button>'}${guide && guide.at < guide.of ? '<button type="button" class="stop" data-stop>Terminer</button>' : ""}${field.type === "kind" ? "" : `<button type="submit">${guide && guide.at < guide.of ? "Suivant" : "OK"}</button>`}</div>${guide ? `<div class="steps" role="img" aria-label="Étape ${guide.at} sur ${guide.of}">${Array.from({ length: guide.of }, (_, i) => `<i${i < guide.at ? ' class="on"' : ""}></i>`).join("")}</div>` : ""}
+  const { box, end } = overlay(host, "edit", `<form><div class="top">${guide ? `<button type="button" class="back" data-prev>${arrow}Retour</button>` : '<button type="button" data-cancel>Annuler</button>'}${guide && guide.at < guide.of ? '<button type="button" class="stop" data-stop>Terminer</button>' : ""}${["kind", "yesno"].includes(field.type) ? "" : `<button type="submit">${guide && guide.at < guide.of ? "Suivant" : "OK"}</button>`}</div>${guide ? `<div class="steps" role="img" aria-label="Étape ${guide.at} sur ${guide.of}">${Array.from({ length: guide.of }, (_, i) => `<i${i < guide.at ? ' class="on"' : ""}></i>`).join("")}</div>` : ""}
     <h1>${field.title ?? field.name}</h1>${control()}${field.type === "place" ? '<div class="gps"><button type="button" data-gps aria-pressed="false">' + target + '<span>Utiliser ma position</span></button><p role="status"></p></div>' : ""}<p class="wrong" role="alert"></p><div class="quick"></div></form>`);
   const form = box.querySelector("form"), quick = box.querySelector(".quick"), wrong = box.querySelector(".wrong");
   const input = form.elements.a;
@@ -171,7 +172,7 @@ export function edit(field, jump, jumps, host, done, guide) {
     }
     if (field.type === "duration") {
       if ((a && num(a) === null) || (b && num(b) === null)) return refuse("Entre des chiffres seulement.");
-      return finish({ time: a || b ? (num(a) ?? 0) * 60 + (num(b) ?? 0) : undefined });
+      return finish({ [field.key]: a || b ? (num(a) ?? 0) * 60 + (num(b) ?? 0) : undefined });
     }
     if (field.type === "wind") {
       if ((a && num(a) === null) || (b && num(b) === null)) return refuse("Entre des chiffres seulement.");
@@ -192,17 +193,17 @@ export function edit(field, jump, jumps, host, done, guide) {
 // `item()` rend l'objet à jour, `list()` ceux du même genre, `apply(change)` garde la réponse.
 // `ready()` vrai après le lieu : ce spot existe déjà, on ouvre directement sa fiche.
 // Retour revient à la question d'avant ; à la première, `quit` abandonne la création.
-export function guide(fields, { item, list, host, apply, done, ready, quit = () => done("") }) {
+export function guide(fields, { item, list, host, apply, done, ready, lead = 0, quit = () => done("") }) {
   const past = [];
   const step = n => edit(fields[n], item(), list(), host, (change, stop) => {
     const ok = apply(change);
     // Un spot connu remplit la suite : chaque question reste posée, avec sa réponse déjà là, à garder ou à changer.
     let next = n + 1;
     // La catégorie, elle, vient avec le lieu.
-    while (fields[next]?.type === "kind" && item()[fields[next].key] != null) next++;
+    while (fields[next]?.type === "kind" && item()[fields[next].key] != null || fields[next]?.fits && !fields[next].fits(item())) next++;
     if (ok && fields[n].key === "place" && ready?.()) return done("");
     if (ok && !stop && next < fields.length) { past.push(n); step(next); } else done(ok ? "" : refused);
-  }, { at: n + 1, of: fields.length, back: () => past.length ? step(past.pop()) : quit() });
+  }, { at: n + 1 + lead, of: fields.length + lead, back: () => past.length ? step(past.pop()) : quit() });
   if (fields.length) step(0);
 }
 
@@ -219,7 +220,7 @@ export function modify(fields, { item, list, host, apply, done, remove, foot, ti
   let sure = false;
   const rows = (message = "") => {
     const top = box.querySelector(".rows")?.scrollTop ?? 0;
-    box.innerHTML = `<div class="top"><h1>${title()}</h1><button type="button" data-ok>OK</button></div><div class="rows">${fields.map((f, i) => f.only && f.only !== item().object ? "" : f.type === "check" ? `<button type="button" class="tick" data-field="${i}" aria-pressed="${item()[f.key] === f.yes}"><span>${f.name}</span><i></i></button>` :
+    box.innerHTML = `<div class="top"><h1>${title()}</h1><button type="button" data-ok>OK</button></div><div class="rows">${fields.map((f, i) => f.fits && !f.fits(item()) ? "" : f.type === "check" ? `<button type="button" class="tick" data-field="${i}" aria-pressed="${item()[f.key] === f.yes}"><span>${f.name}</span><i></i></button>` :
       `<button type="button" data-field="${i}"><span>${f.name}</span><b>${shown(f, item()) || "+"}</b></button>`).join("")}${remove ? `<button type="button" class="drop" data-delete>${sure ? remove.sure : remove.ask}</button>` : ""}</div>${foot ? "<div data-foot></div>" : ""}<p class="wrong" role="alert">${message}</p>`;
     box.querySelector(".rows").scrollTop = top;
     foot?.(box.querySelector("[data-foot]"));

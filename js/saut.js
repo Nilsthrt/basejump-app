@@ -24,26 +24,34 @@ const known = spots.flatMap(s => {
   return exits.map(e => ({ name: exits.length > 1 || e.name !== s.name ? `${s.name}, ${e.name}` : s.name, object, height: e.wall }));
 });
 
+// En wingsuit, Earth pose ses propres questions. `fits` : le champ existe pour ce saut. `ask` : on le demande.
+const flies = j => j.object === "earth" && j.flight === "Wingsuit", walks = j => !flies(j);
+const FLIGHT = ["flight", "wing", "air", "distance", "drop", "speed"];
+const glide = j => j.distance && j.drop ? fr(Math.round(j.distance / j.drop * 10) / 10) : "";
 // Les données du carnet papier. `zone` : place sur la page. L'ordre est celui de la saisie pas à pas.
 export const FIELDS = [
   { key: "number", name: "Saut n°", type: "number" },
   { key: "place", name: "Lieu", type: "place", known, quick: () => spotOffers(), near: (here, object) => nearby(here, object), hint: "Spot ou autre lieu" },
   { key: "date", name: "Date", type: "date" },
   { key: "object", name: "Catégorie", type: "kind" },
-  // Une simple case à la création d'un saut Earth, jamais demandée. Elle se corrige dans « Modifier ».
-  // Cochée, elle ouvre le mode wingsuit d'Earth. `only` : seulement pour cette catégorie.
-  { key: "flight", name: "Wingsuit", type: "check", yes: "Wingsuit", only: "earth" },
+  // Demandé juste après Earth, corrigé dans « Modifier ». Ouvre le mode wingsuit d'Earth.
+  { key: "flight", name: "Wingsuit", type: "check", yes: "Wingsuit", fits: j => j.object === "earth" },
+  { key: "wing", name: "Wingsuit", title: "Modèle de wingsuit", zone: "details", type: "text", hint: "Modèle", quick: () => offers("suit"), fits: flies },
   { key: "height", name: "Hauteur", zone: "chiffres", type: "metres", show: j => j.height && `${fr(j.height)}<small>m</small>` },
-  { key: "time", name: "Chute", title: "Temps de chute", zone: "chiffres", type: "duration", show: j => j.time != null && duration(j.time).replace(/ (min|s)/g, "<small>$1</small>") },
+  { key: "air", name: "Vol", title: "Temps de vol", zone: "vol", type: "duration", fits: flies, show: j => duration(j.air).replace(/ (min|s)/g, "<small>$1</small>") },
+  { key: "distance", name: "Distance", title: "Distance parcourue", zone: "vol", type: "size", unit: "m", fits: flies },
+  { key: "drop", name: "Dénivelé", title: "Dénivelé du vol", zone: "details", type: "size", unit: "m", note: "Du départ à l'ouverture. Avec la distance, il donne ta finesse.", fits: flies },
+  { key: "speed", name: "Vitesse max", zone: "details", type: "size", unit: "km/h", fits: flies },
+  { key: "time", ask: walks, name: "Chute", title: "Temps de chute", zone: "chiffres", type: "duration", show: j => j.time != null && duration(j.time).replace(/ (min|s)/g, "<small>$1</small>") },
   { key: "wind", name: "Vent", zone: "chiffres", type: "wind", show: j => j.wind && `${wind(j.wind).replace(" km/h", "")}<small>km/h</small>` },
-  { key: "launch", name: "Type de saut", zone: "details", type: "choice", of: ["PCA", "Static line", "Extracteur à la main", "Extracteur rangé"] },
-  { key: "slider", name: "Glisseur", zone: "details", type: "choice", of: ["Glisseur haut", "Glisseur bas"], show: j => j.slider && safe(j.slider.replace("Glisseur ", "").replace(/^./, c => c.toUpperCase())) },
+  { key: "launch", ask: walks, name: "Type de saut", zone: "details", type: "choice", of: ["PCA", "Static line", "Extracteur à la main", "Extracteur rangé"] },
+  { key: "slider", ask: walks, name: "Glisseur", zone: "details", type: "choice", of: ["Glisseur haut", "Glisseur bas"], show: j => j.slider && safe(j.slider.replace("Glisseur ", "").replace(/^./, c => c.toUpperCase())) },
   { key: "pitch", name: "Pitch", zone: "details", type: "text", hint: "Taille, par exemple 36", quick: () => offers("pilot"), tidy: asPitch },
   { key: "opening", name: "Ouverture", zone: "details", type: "text", quick: ["Axée", "Décalée à gauche", "Décalée à droite", "180°"], hint: "Axée" },
   { key: "landing", name: "Posé", zone: "details", type: "text", hint: "Lieu du posé" },
   { key: "gear", name: "Matériel", zone: "details", type: "text", hint: "Nom de l'équipement", keep: true, quick: () => offers("rig") },
   { key: "extras", name: "Accessoires", zone: "details", type: "text", many: true, hint: "Casque, caméra…", keep: true, quick: () => offers("other"), never: /snatch|pitch|extracteur/i },
-  { key: "suit", name: "Vêtement", zone: "details", type: "text", hint: "Tenue portée", keep: true, quick: () => offers("suit") },
+  { key: "suit", ask: walks, name: "Vêtement", zone: "details", type: "text", hint: "Tenue portée", keep: true, quick: () => offers("suit") },
   { key: "friends", name: "Amis", zone: "details", type: "text", many: true, hint: "Prénoms, avec des virgules" },
   { key: "incident", name: "Incidents", type: "long", hint: "Un problème sur ce saut ? Ce qui s'est passé, pourquoi, ce que tu en retiens." },
   { key: "notes", name: "Description", type: "long" },
@@ -150,7 +158,7 @@ export function openJump(id, host, { close } = {}) {
   };
   let cur = pane(0);
   const at = key => FIELDS.findIndex(f => f.key === key);
-  const lacks = jump => FIELDS.filter(f => f.type !== "kind" && f.type !== "check" && jump[f.key] == null), missing = () => lacks(jump);
+  const lacks = jump => FIELDS.filter(f => f.type !== "kind" && f.type !== "check" && jump[f.key] == null && (f.fits ?? f.ask ?? (() => true))(jump)), missing = () => lacks(jump);
   const blank = { ...jump }; // le saut avant toute réponse
   let swiper = null, auto = {}, here = null;
 
@@ -161,13 +169,29 @@ export function openJump(id, host, { close } = {}) {
     // Un spot retenu remplit le saut. Sur un saut déjà noté, il ne complète que ce qui manque.
     const spot = change.place && change.place !== jump.place && presetFor(change.place);
     if ("place" in change) keep = null;
-    if (spot) change = { ...change, ...Object.fromEntries(STAYS.filter(k => spot[k] != null && (fresh || jump[k] == null || k === "object")).map(k => [k, spot[k]])) };
+    if (spot) change = { ...change, ...Object.fromEntries(STAYS.filter(k => spot[k] != null && (!flies(jump) || !FIELDS.find(f => f.key === k).ask) && (fresh || jump[k] == null || k === "object")).map(k => [k, spot[k]])) };
     if (fresh && "place" in change && change.place !== jump.place) auto = Object.fromEntries(Object.entries(change).filter(([k, v]) => k !== "place" && k !== "object" && v !== undefined));
     const next = { ...jump, ...change };
+    // Un spot d'une autre catégorie, choisi pendant la création : ce n'est plus un vol.
+    if (fresh && next.object !== "earth") for (const k of FLIGHT) delete next[k];
     for (const k in next) if (next[k] === undefined) delete next[k];
     if (!fresh) { const before = jump.place; if (!store(next)) return false; followPlace(before, next.place); pinNew(next.place, here); }
     jump = next; sure = false;
     return touched = true;
+  }
+  const restart = () => { jump = { ...blank }; auto = {}; touched = sure = false; keep = null; draw(); };
+  // `quit` : retour depuis le lieu. `lead` : questions déjà passées avant lui.
+  const begin = (quit = restart, lead = 0) => guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")], { ...tools, quit, lead });
+  // Earth commence par là : la réponse décide des questions qui suivent.
+  function askWing() {
+    const last = data.jumps.filter(j => flies(j) && j.wing).sort((a, b) => b.number - a.number)[0];
+    edit({ key: "answer", name: "Wingsuit\u00a0?", type: "yesno", of: ["Oui", "Non"] }, {}, [], host, ({ answer }) => {
+      // On repart du saut vide : changer d'avis ne laisse rien derrière.
+      const yes = answer === "Oui", { suit, ...rest } = blank;
+      jump = { ...(yes ? rest : blank), object: "earth" }; auto = {}; keep = null;
+      if (yes) apply({ flight: "Wingsuit", wing: last?.wing });
+      draw(); begin(askWing, 1);
+    }, { at: 1, of: 1, back: restart });
   }
   const drop = () => askDelete([jump.id], host, () => { changed = true; leave(); });
   const tools = { item: () => jump, list: () => data.jumps, host, apply, done: message => draw(message) };
@@ -196,20 +220,19 @@ export function openJump(id, host, { close } = {}) {
     // Seulement ce qui est rempli : le reste attend derrière « Ajouter des détails ».
     const zone = name => {
       const html = FIELDS.map((f, i) => {
-        const value = f.zone === name && shown(f, jump);
+        const value = f.zone === name && (!f.fits || f.fits(jump)) && shown(f, jump);
         return value ? `<button type="button" data-field="${i}"><b>${value}</b><span>${f.name}</span></button>` : "";
       }).join("");
-      return html && `<div class="${name}">${html}</div>`;
+      return html && `<div class="${name}">${html}${name === "vol" && glide(jump) ? `<button type="button" data-field="${at("distance")}"><b>${glide(jump)}</b><span>Finesse</span></button>` : ""}</div>`;
     };
     const left = missing().length, known = jump.place && presetFor(jump.place), news = jump.place && (!known || STAYS.some(k => jump[k] != null && JSON.stringify(jump[k]) !== JSON.stringify(known[k])));
     // Premier saut sur ce spot : on retient par défaut. Ensuite, seulement si Nils le demande.
     const hold = keep ?? !known, words = known ? "Mettre à jour ce spot avec ces infos" : "Retenir pour ce spot la prochaine fois";
     const memory = !news ? "" : fresh ? `<button type="button" class="tick" data-keep aria-pressed="${hold}"><i></i>${words}</button>` : known ? "" : `<button type="button" class="more" data-hold>Retenir ces infos pour ce spot</button>`;
-    const flies = jump.object === "earth" && jump.flight === "Wingsuit";
-    const wing = fresh && jump.object === "earth" ? `<button type="button" class="tick wing" data-wing aria-pressed="${flies}"><i></i>Wingsuit</button>` : flies ? '<p class="wing">Wingsuit</p>' : "";
+    const wing = flies(jump) && !jump.wing ? '<p class="wing">Wingsuit</p>' : "";
     body.innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut n°\u00a0${jump.number}</h1></button>${jump.date ? `<button type="button" data-field="${at("date")}">${day(jump.date)}</button>` : ""}</div>
       <button type="button" class="spot${jump.place ? "" : " void"}" data-field="${at("place")}">${jump.place ? safe(jump.place) : "Ajouter le lieu"}</button>
-      ${wing}${zone("chiffres")}${zone("details")}
+      ${wing}${zone("chiffres")}${zone("vol")}${zone("details")}
       ${jump.incident ? `<button type="button" class="story incident" data-field="${at("incident")}"><b>Incidents</b><span>${safe(jump.incident)}</span></button>` : ""}
       ${jump.notes ? `<button type="button" class="story" data-field="${at("notes")}"><span>${safe(jump.notes)}</span></button>` : ""}
       <div data-medias></div>
@@ -222,11 +245,10 @@ export function openJump(id, host, { close } = {}) {
     const b = event.target.closest("button");
     if (!b) return;
     // Retour à la première question : on rechoisit la catégorie, ou on quitte.
-    if (b.dataset.pick) { apply({ object: b.dataset.pick }); draw(); guide([FIELDS[at("place")], ...missing().filter(f => f.key !== "place")], { ...tools, quit: () => { jump = { ...blank }; auto = {}; touched = sure = false; keep = null; draw(); } }); }
+    if (b.dataset.pick) { apply({ object: b.dataset.pick }); draw(); b.dataset.pick === "earth" ? askWing() : begin(); }
     else if (b.dataset.field) edit(FIELDS[b.dataset.field], jump, data.jumps, host, change => draw(apply(change) ? "" : refused));
     else if ("fill" in b.dataset) guide([...missing()].sort((a, c) => (c.key === "place") - (a.key === "place")), tools);
     else if ("modify" in b.dataset) modify(FIELDS, { ...tools, remove: fresh ? null : { ask: "Supprimer ce saut", now: drop } });
-    else if ("wing" in b.dataset) draw(apply({ flight: jump.flight === "Wingsuit" ? undefined : "Wingsuit" }) ? "" : refused);
     else if ("keep" in b.dataset) { keep = b.getAttribute("aria-pressed") !== "true"; draw(); }
     else if ("hold" in b.dataset) draw(rememberSpot(jump) ? "Ce spot est retenu." : refused);
     else if ("save" in b.dataset) {
@@ -312,7 +334,7 @@ export function openJump(id, host, { close } = {}) {
 }
 
 // Copie de sauvegarde : un fichier que l'on range où l'on veut, et que l'on peut relire.
-const TEXTS = ["place", "flight", "launch", "slider", "pitch", "gear", "extras", "opening", "landing", "suit", "friends", "incident", "notes"];
+const TEXTS = ["place", "flight", "wing", "launch", "slider", "pitch", "gear", "extras", "opening", "landing", "suit", "friends", "incident", "notes"];
 function read(raw) {
   const data = JSON.parse(raw), ids = new Set(), numbers = new Set();
   if (data?.app !== "basejump" || !Array.isArray(data.jumps)) throw new Error();
@@ -328,7 +350,7 @@ function read(raw) {
     const out = { object: j.object };
     if (/^\d{4}-\d\d-\d\d$/.test(j.date) && !Number.isNaN(Date.parse(j.date))) out.date = j.date;
     for (const k of TEXTS) if (typeof j[k] === "string") out[k] = j[k];
-    for (const k of ["height", "time"]) if (Number.isFinite(j[k]) && j[k] >= 0) out[k] = j[k];
+    for (const k of ["height", "time", "air", "distance", "drop", "speed"]) if (Number.isFinite(j[k]) && j[k] >= 0) out[k] = j[k];
     if (Array.isArray(j.wind) && j.wind.length === 2 && j.wind.every(Number.isFinite)) out.wind = j.wind;
     return out;
   }

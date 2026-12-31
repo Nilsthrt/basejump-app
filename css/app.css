@@ -183,10 +183,12 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .saut h1{margin:0;font-size:clamp(32px,5.4vh,46px)}
 .head>button+button{flex:none;min-height:36px;color:var(--soft)}
 .spot{flex:none;min-height:36px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.vol{flex:none;display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:clamp(4px,1.4vh,12px)}
 .chiffres{flex:none;display:flex;gap:30px;margin-top:clamp(8px,2.2vh,20px)}
 .details{flex:none;display:grid;grid-template-columns:1.3fr 1fr;gap:clamp(2px,1vh,10px) 20px;margin-top:clamp(6px,2vh,18px)}
-.chiffres button,.details button{display:flex;flex-direction:column;min-height:44px}
-.chiffres span,.details span{order:-1;color:var(--soft);font-size:13px;line-height:1.3}
+.chiffres button,.vol button,.details button{display:flex;flex-direction:column;min-height:44px}
+.chiffres span,.vol span,.details span{order:-1;color:var(--soft);font-size:13px;line-height:1.3}
+.vol b{font-size:24px;line-height:1.15;letter-spacing:-.02em;white-space:nowrap}
 .chiffres b{font-size:30px;line-height:1.1;letter-spacing:-.03em;white-space:nowrap}
 .saut small{margin:0 5px 0 2px;font-size:16px;font-weight:600;letter-spacing:0}
 .details b{width:100%;overflow:hidden;font-size:17px;font-weight:600;line-height:1.3;white-space:nowrap;text-overflow:ellipsis}
@@ -494,7 +496,7 @@ body{background:var(--sky)}
 .page.leaving{position:fixed;inset:0;z-index:3;background:var(--sky)}
 .home.behind{will-change:transform}
 /* Titres et chiffres en Carnet */
-:root :is(h1,h2,.home h1 button,#menu b,.list b,.scene .list b,.types button,.saut .spot,.chiffres b,.totals b,.choice b,.names b,.gears b,.pitches b,.pitches [aria-pressed=true] b,.spotlist .rows b,.mine-list b,.pack,.kinds button,.profile .value,.results b){font-family:Carnet,Georgia,serif;letter-spacing:-.01em}
+:root :is(h1,h2,.home h1 button,#menu b,.list b,.scene .list b,.types button,.saut .spot,.chiffres b,.vol b,.totals b,.choice b,.names b,.gears b,.pitches b,.pitches [aria-pressed=true] b,.spotlist .rows b,.mine-list b,.pack,.kinds button,.profile .value,.results b){font-family:Carnet,Georgia,serif;letter-spacing:-.01em}
 :root .home h1 button{letter-spacing:0}
 :root :is(.gears h2,.chiffres small,.gears small,.item h1 small){font-family:"DM Sans",sans-serif;letter-spacing:0}
 /* Assez étroit pour qu'un numéro à trois chiffres reste à gauche du décor */
