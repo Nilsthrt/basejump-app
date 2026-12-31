@@ -61,6 +61,7 @@ export function edit(field, jump, jumps, host, done, guide) {
     colors: () => `<div class="colors">${Object.entries(COLORS).map(([id, [name, hex]]) => `<button type="button" data-color="${id}" aria-pressed="${(value ?? []).includes(id)}"><i style="background:${hex}"></i>${name}</button>`).join("")}</div><p>Une ou deux couleurs.</p>`,
     date: () => `<input name="a" type="date" value="${value ?? ""}">`,
     kind: () => `<div class="kinds">${objects.map(k => `<button type="button" data-kind="${k.id}" aria-pressed="${k.id === value}">${k.title}</button>`).join("")}</div>`,
+    track: () => `<div class="trace">${value ? field.draw(value) : ""}</div><p role="status">${value ? "" : "Le fichier GPX de ta montre, ou le CSV de ton FlySight. Il remplit les chiffres du vol tout seul."}</p><label class="file"><span>${value ? "Changer de fichier" : "Choisir un fichier"}</span><input type="file"></label>${value ? '<button type="button" class="more" data-untrack>Retirer la trace</button>' : ""}`,
     yesno: () => `<div class="kinds">${field.of.map(o => `<button type="button" data-choice="${o}">${o}</button>`).join("")}</div>`,
     choice: () => `<div class="kinds">${field.of.map(o => `<button type="button" data-choice="${o}" aria-pressed="${o === value}">${o}</button>`).join("")}</div>`,
     duration: () => `<div class="pair"><label class="unit"><input name="a" type="text" inputmode="numeric" value="${value == null ? "" : Math.floor(value / 60) || ""}"><span>min</span></label><label class="unit"><input name="b" type="text" inputmode="decimal" value="${value == null ? "" : fr(Math.round((value % 60) * 10) / 10)}"><span>s</span></label></div>`,
@@ -73,6 +74,21 @@ export function edit(field, jump, jumps, host, done, guide) {
   const input = form.elements.a;
   input?.setAttribute("aria-label", field.name);
   if (form.elements.b) form.elements.b.setAttribute("aria-label", field.type === "wind" ? "Vent maximum" : "Secondes");
+  let read = {}; // ce que le fichier choisi a donné
+  const file = box.querySelector(".file input");
+  if (file) file.onchange = async () => {
+    const [chosen] = file.files, say = box.querySelector("[role=status]");
+    if (!chosen) return;
+    wrong.textContent = ""; say.textContent = "Lecture…";
+    try {
+      if (chosen.size > 60e6) throw new Error("Ce fichier est trop lourd.");
+      const { date, ...found } = field.read(await chosen.text());
+      read = found;
+      box.querySelector(".trace").innerHTML = field.draw(found.track);
+      say.textContent = field.say(found); box.querySelector(".file span").textContent = "Changer de fichier";
+    } catch (error) { say.textContent = ""; wrong.textContent = error.message; }
+    file.value = "";
+  };
   let stop = false, picked = field.type === "colors" ? [...(value ?? [])] : [];
   const finish = change => { end(); done(change, stop); };
   // La position part avec le lieu choisi : elle placera ce spot sur la carte s'il est nouveau.
@@ -126,6 +142,7 @@ export function edit(field, jump, jumps, host, done, guide) {
     else if ("gps" in b.dataset) gps(b);
     else if ("prev" in b.dataset) { event.stopPropagation(); end(); guide.back(); }
     else if ("stop" in b.dataset) { stop = true; form.requestSubmit(); }
+    else if ("untrack" in b.dataset) finish({ [field.key]: undefined });
     else if (b.dataset.kind) finish({ object: b.dataset.kind });
     // Toucher le choix déjà fait l'enlève ; pas à pas, il le confirme.
     else if (b.dataset.choice) finish({ [field.key]: b.dataset.choice === value && !guide ? undefined : b.dataset.choice });
@@ -152,6 +169,7 @@ export function edit(field, jump, jumps, host, done, guide) {
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (field.type === "colors") return finish({ [field.key]: picked.length ? picked : undefined });
+    if (field.type === "track") return finish(read);
     if (!input) return finish({});
     const a = input.value.trim(), b = form.elements.b?.value.trim() ?? "";
     const refuse = text => { stop = false; wrong.textContent = text; };

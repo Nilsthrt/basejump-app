@@ -10,6 +10,7 @@ import { spots } from "./spots.js";
 import { details } from "./details.js";
 import { scenes } from "./scenes.js";
 import { addJumper } from "./jumper.js";
+import { readTrace, drawTrack, tidyTrack } from "./trace.js";
 
 const duration = s => {
   const m = Math.floor(s / 60), r = Math.round((s - m * 60) * 10) / 10;
@@ -26,7 +27,7 @@ const known = spots.flatMap(s => {
 
 // En wingsuit, Earth pose ses propres questions. `fits` : le champ existe pour ce saut. `ask` : on le demande.
 const flies = j => j.object === "earth" && j.flight === "Wingsuit", walks = j => !flies(j);
-const FLIGHT = ["flight", "wing", "air", "distance", "drop", "speed"];
+const FLIGHT = ["flight", "wing", "air", "distance", "drop", "speed", "track", "line", "path", "openAt"];
 const glide = j => j.distance && j.drop ? fr(Math.round(j.distance / j.drop * 10) / 10) : "";
 // Les données du carnet papier. `zone` : place sur la page. L'ordre est celui de la saisie pas à pas.
 export const FIELDS = [
@@ -36,12 +37,18 @@ export const FIELDS = [
   { key: "object", name: "Catégorie", type: "kind" },
   // Demandé juste après Earth, corrigé dans « Modifier ». Ouvre le mode wingsuit d'Earth.
   { key: "flight", name: "Wingsuit", type: "check", yes: "Wingsuit", fits: j => j.object === "earth" },
+  // La trace remplit les chiffres du vol. Ils restent tous modifiables.
+  { key: "track", name: "Trace GPS", type: "track", fits: flies, read: readTrace, draw: drawTrack, show: () => "Ajoutée",
+    say: r => `${duration(r.air)} de vol, ${fr(r.distance)}\u00a0m parcourus, ${fr(r.drop)}\u00a0m de dénivelé, ${fr(r.speed)}\u00a0km/h au maximum. Tu pourras tout corriger ensuite.` },
   { key: "wing", name: "Wingsuit", title: "Modèle de wingsuit", zone: "details", type: "text", hint: "Modèle", quick: () => offers("suit"), fits: flies },
+  { key: "line", name: "Ligne", title: "Ligne suivie", zone: "details", type: "text", hint: "Nom ou repère de la ligne", fits: flies },
+  { key: "path", name: "Trajectoire", zone: "details", type: "choice", of: ["Au large", "En proximité"], fits: flies },
   { key: "height", name: "Hauteur", zone: "chiffres", type: "metres", show: j => j.height && `${fr(j.height)}<small>m</small>` },
   { key: "air", name: "Vol", title: "Temps de vol", zone: "vol", type: "duration", fits: flies, show: j => duration(j.air).replace(/ (min|s)/g, "<small>$1</small>") },
   { key: "distance", name: "Distance", title: "Distance parcourue", zone: "vol", type: "size", unit: "m", fits: flies },
   { key: "drop", name: "Dénivelé", title: "Dénivelé du vol", zone: "details", type: "size", unit: "m", note: "Du départ à l'ouverture. Avec la distance, il donne ta finesse.", fits: flies },
   { key: "speed", name: "Vitesse max", zone: "details", type: "size", unit: "km/h", fits: flies },
+  { key: "openAt", name: "Ouverture à", title: "Hauteur d'ouverture", zone: "details", type: "size", unit: "m", note: "Au-dessus du posé.", fits: flies },
   { key: "time", ask: walks, name: "Chute", title: "Temps de chute", zone: "chiffres", type: "duration", show: j => j.time != null && duration(j.time).replace(/ (min|s)/g, "<small>$1</small>") },
   { key: "wind", name: "Vent", zone: "chiffres", type: "wind", show: j => j.wind && `${wind(j.wind).replace(" km/h", "")}<small>km/h</small>` },
   { key: "launch", ask: walks, name: "Type de saut", zone: "details", type: "choice", of: ["PCA", "Static line", "Extracteur à la main", "Extracteur rangé"] },
@@ -232,7 +239,7 @@ export function openJump(id, host, { close } = {}) {
     const wing = flies(jump) && !jump.wing ? '<p class="wing">Wingsuit</p>' : "";
     body.innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut n°\u00a0${jump.number}</h1></button>${jump.date ? `<button type="button" data-field="${at("date")}">${day(jump.date)}</button>` : ""}</div>
       <button type="button" class="spot${jump.place ? "" : " void"}" data-field="${at("place")}">${jump.place ? safe(jump.place) : "Ajouter le lieu"}</button>
-      ${wing}${zone("chiffres")}${zone("vol")}${zone("details")}
+      ${wing}${zone("chiffres")}${zone("vol")}${flies(jump) && jump.track ? `<button type="button" class="trace" data-field="${at("track")}">${drawTrack(jump.track)}${jump.track.arc ? `<span><i></i>Arc de départ\u00a0: ${fr(jump.track.arc)}\u00a0m</span>` : ""}</button>` : ""}${zone("details")}
       ${jump.incident ? `<button type="button" class="story incident" data-field="${at("incident")}"><b>Incidents</b><span>${safe(jump.incident)}</span></button>` : ""}
       ${jump.notes ? `<button type="button" class="story" data-field="${at("notes")}"><span>${safe(jump.notes)}</span></button>` : ""}
       <div data-medias></div>
@@ -334,7 +341,7 @@ export function openJump(id, host, { close } = {}) {
 }
 
 // Copie de sauvegarde : un fichier que l'on range où l'on veut, et que l'on peut relire.
-const TEXTS = ["place", "flight", "wing", "launch", "slider", "pitch", "gear", "extras", "opening", "landing", "suit", "friends", "incident", "notes"];
+const TEXTS = ["place", "flight", "wing", "line", "path", "launch", "slider", "pitch", "gear", "extras", "opening", "landing", "suit", "friends", "incident", "notes"];
 function read(raw) {
   const data = JSON.parse(raw), ids = new Set(), numbers = new Set();
   if (data?.app !== "basejump" || !Array.isArray(data.jumps)) throw new Error();
@@ -350,7 +357,9 @@ function read(raw) {
     const out = { object: j.object };
     if (/^\d{4}-\d\d-\d\d$/.test(j.date) && !Number.isNaN(Date.parse(j.date))) out.date = j.date;
     for (const k of TEXTS) if (typeof j[k] === "string") out[k] = j[k];
-    for (const k of ["height", "time", "air", "distance", "drop", "speed"]) if (Number.isFinite(j[k]) && j[k] >= 0) out[k] = j[k];
+    for (const k of ["height", "time", "air", "distance", "drop", "speed", "openAt"]) if (Number.isFinite(j[k]) && j[k] >= 0) out[k] = j[k];
+    const track = tidyTrack(j.track);
+    if (track) out.track = track;
     if (Array.isArray(j.wind) && j.wind.length === 2 && j.wind.every(Number.isFinite)) out.wind = j.wind;
     return out;
   }

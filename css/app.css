@@ -509,3 +509,12 @@ body{background:var(--sky)}
 .gps button:disabled{opacity:.5}
 .edit .gps p{margin:0 0 6px;color:var(--soft);font-size:15px;line-height:1.35}
 .edit .gps p:empty{display:none}
+/* Trace GPS d'un vol en wingsuit */
+.trace{flex:none;width:100%;margin-top:clamp(8px,2vh,18px)}
+.trace:empty{margin:0}
+.trace svg{display:block;width:100%;max-height:34vh}
+.trace span{display:flex;align-items:center;gap:8px;padding-top:6px;color:var(--soft);font-size:14px}
+.trace i{width:11px;height:11px;border-radius:50%;background:var(--signal)}
+.file{position:relative;display:grid;place-items:center;min-height:60px;margin:14px 0 8px;border:2px solid var(--ink);font-weight:600}
+.file:active{background:var(--signal);color:var(--dark)}
+.edit .file input{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0}
