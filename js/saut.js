@@ -30,8 +30,9 @@ export const FIELDS = [
   { key: "place", name: "Lieu", type: "place", known, quick: () => spotOffers(), near: (here, object) => nearby(here, object), hint: "Spot ou autre lieu" },
   { key: "date", name: "Date", type: "date" },
   { key: "object", name: "Catégorie", type: "kind" },
-  // Un saut noté « Wingsuit » ouvre le mode wingsuit d'Earth. `only` : la question ne se pose que pour cette catégorie.
-  { key: "flight", name: "Vol", title: "Type de vol", zone: "details", type: "choice", of: ["Wingsuit", "Sans wingsuit"], only: "earth" },
+  // Une simple case, jamais demandée : dans « Modifier », et sous le lieu d'un nouveau saut pour qui en a déjà coché une.
+  // Cochée, elle ouvre le mode wingsuit d'Earth. `only` : seulement pour cette catégorie.
+  { key: "flight", name: "Wingsuit", type: "check", yes: "Wingsuit", only: "earth" },
   { key: "height", name: "Hauteur", zone: "chiffres", type: "metres", show: j => j.height && `${fr(j.height)}<small>m</small>` },
   { key: "time", name: "Chute", title: "Temps de chute", zone: "chiffres", type: "duration", show: j => j.time != null && duration(j.time).replace(/ (min|s)/g, "<small>$1</small>") },
   { key: "wind", name: "Vent", zone: "chiffres", type: "wind", show: j => j.wind && `${wind(j.wind).replace(" km/h", "")}<small>km/h</small>` },
@@ -148,7 +149,7 @@ export function openJump(id, host, { close } = {}) {
   };
   let cur = pane(0);
   const at = key => FIELDS.findIndex(f => f.key === key);
-  const lacks = jump => FIELDS.filter(f => f.type !== "kind" && jump[f.key] == null && (!f.only || f.only === jump.object)), missing = () => lacks(jump);
+  const lacks = jump => FIELDS.filter(f => f.type !== "kind" && f.type !== "check" && jump[f.key] == null), missing = () => lacks(jump);
   const blank = { ...jump }; // le saut avant toute réponse
   let swiper = null, auto = {}, here = null;
 
@@ -194,7 +195,7 @@ export function openJump(id, host, { close } = {}) {
     // Seulement ce qui est rempli : le reste attend derrière « Ajouter des détails ».
     const zone = name => {
       const html = FIELDS.map((f, i) => {
-        const value = f.zone === name && (!f.only || f.only === jump.object) && shown(f, jump);
+        const value = f.zone === name && shown(f, jump);
         return value ? `<button type="button" data-field="${i}"><b>${value}</b><span>${f.name}</span></button>` : "";
       }).join("");
       return html && `<div class="${name}">${html}</div>`;
@@ -203,9 +204,11 @@ export function openJump(id, host, { close } = {}) {
     // Premier saut sur ce spot : on retient par défaut. Ensuite, seulement si Nils le demande.
     const hold = keep ?? !known, words = known ? "Mettre à jour ce spot avec ces infos" : "Retenir pour ce spot la prochaine fois";
     const memory = !news ? "" : fresh ? `<button type="button" class="tick" data-keep aria-pressed="${hold}"><i></i>${words}</button>` : known ? "" : `<button type="button" class="more" data-hold>Retenir ces infos pour ce spot</button>`;
+    const flies = jump.object === "earth" && jump.flight === "Wingsuit", practises = data.jumps.some(j => j.flight === "Wingsuit");
+    const wing = fresh && jump.object === "earth" && (flies || practises) ? `<button type="button" class="tick wing" data-wing aria-pressed="${flies}"><i></i>Wingsuit</button>` : flies ? '<p class="wing">Wingsuit</p>' : "";
     body.innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut n°\u00a0${jump.number}</h1></button>${jump.date ? `<button type="button" data-field="${at("date")}">${day(jump.date)}</button>` : ""}</div>
       <button type="button" class="spot${jump.place ? "" : " void"}" data-field="${at("place")}">${jump.place ? safe(jump.place) : "Ajouter le lieu"}</button>
-      ${zone("chiffres")}${zone("details")}
+      ${wing}${zone("chiffres")}${zone("details")}
       ${jump.incident ? `<button type="button" class="story incident" data-field="${at("incident")}"><b>Incidents</b><span>${safe(jump.incident)}</span></button>` : ""}
       ${jump.notes ? `<button type="button" class="story" data-field="${at("notes")}"><span>${safe(jump.notes)}</span></button>` : ""}
       <div data-medias></div>
@@ -222,6 +225,7 @@ export function openJump(id, host, { close } = {}) {
     else if (b.dataset.field) edit(FIELDS[b.dataset.field], jump, data.jumps, host, change => draw(apply(change) ? "" : refused));
     else if ("fill" in b.dataset) guide([...missing()].sort((a, c) => (c.key === "place") - (a.key === "place")), tools);
     else if ("modify" in b.dataset) modify(FIELDS, { ...tools, remove: fresh ? null : { ask: "Supprimer ce saut", now: drop } });
+    else if ("wing" in b.dataset) draw(apply({ flight: jump.flight === "Wingsuit" ? undefined : "Wingsuit" }) ? "" : refused);
     else if ("keep" in b.dataset) { keep = b.getAttribute("aria-pressed") !== "true"; draw(); }
     else if ("hold" in b.dataset) draw(rememberSpot(jump) ? "Ce spot est retenu." : refused);
     else if ("save" in b.dataset) {

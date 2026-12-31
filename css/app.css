@@ -332,6 +332,8 @@ rect.cells{fill:var(--signal);stroke:var(--ink);stroke-width:2}
 .tick{flex:none;display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;font-size:15px}
 .tick i{flex:none;width:22px;height:22px;border:2px solid var(--ink)}
 .tick[aria-pressed=true] i{background:linear-gradient(var(--ink),var(--ink)) center/12px 12px no-repeat}
+.rows .tick{margin:0;font-size:inherit}
+.saut .wing{margin:8px 0 4px;font-size:16px;font-weight:600}
 .spotlist{gap:0}
 .spotlist h1{margin:4px 0 8px}
 .spotlist .rows button{min-height:62px}
