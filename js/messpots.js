@@ -10,7 +10,7 @@ import { mountMedias, moveMedias, dropMedias } from "./medias.js";
 export const STAYS = ["object", "height", "time", "launch", "slider", "pitch", "gear", "extras", "suit", "landing"];
 const mine = () => load().spots ?? [];
 export const presetFor = place => mine().find(s => plain(s.place) === plain(place));
-export const spotOffers = () => mine().map(s => ({ name: s.place })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+export const spotOffers = () => mine().map(s => ({ name: s.place, object: s.object })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
 
 // Le site connu d'où vient ce lieu : « Lauterbrunnen, Nose 1 » appartient à Lauterbrunnen.
 const siteOf = place => sites.find(s => plain(s.name) === plain(place)) ?? sites.find(s => plain(place).startsWith(`${plain(s.name)}, `));

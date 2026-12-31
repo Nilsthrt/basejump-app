@@ -114,24 +114,35 @@ export function edit(field, jump, jumps, host, done, guide) {
     suggest();
   }
 
+  // Le lieu : rien tant qu'il n'a rien tapé, sauf les spots tout près s'il a donné sa position.
+  // Puis ses spots d'abord, créés ou déjà sautés, avant ceux de la carte ; et la catégorie choisie avant les autres.
+  function places() {
+    const typed = input.value.trim(), words = plain(typed).split(/[\s,'-]+/).filter(Boolean), out = [];
+    const mine = [...field.quick?.() ?? [], ...[...jumps].sort((a, b) => b.number - a.number).filter(j => j.place).map(j => ({ name: j.place, object: j.object }))];
+    const add = (list, own) => { for (const o of list) if (!out.some(n => plain(n.name) === plain(o.name))) out.push({ ...o, own }); };
+    add(mine, true); add(field.known, false);
+    whole = out.some(n => plain(n.name) === plain(typed));
+    const near = here && field.near ? field.near(here, jump.object) : [];
+    if (!words.length || plain(typed) === plain(value ?? "")) return near;
+    const fits = n => words.every(w => plain(`${n.name} ${n.about ?? ""}`).split(/[\s,'-]+/).some(p => p.startsWith(w)));
+    const score = n => (n.own ? 0 : 4) + (!jump.object || n.object === jump.object ? 0 : 2) + (plain(n.name).startsWith(plain(typed)) ? 0 : 1);
+    return [...near.filter(fits), ...out.filter(n => fits(n) && !near.some(q => q.name === n.name)).sort((a, b) => score(a) - score(b))];
+  }
   // Propositions : choix rapides, puis ce qui a déjà été écrit dans ce carnet.
   let offers = [], whole = false, here = null;
   function suggest() {
-    if (field.type !== "text" && field.type !== "place") return;
+    const show = list => { offers = list.slice(0, 6); quick.innerHTML = offers.map((o, i) => `<button type="button" data-offer="${i}">${safe(o.name)}${o.about || o.own ? `<span>${safe([o.about, o.own && "Mon spot"].filter(Boolean).join(" · "))}</span>` : ""}</button>`).join(""); };
+    if (field.type === "place") return show(places());
+    if (field.type !== "text") return;
     const typed = field.many ? input.value.split(",").pop().trim() : input.value.trim();
     const used = [...jumps].sort((a, b) => b.number - a.number).map(j => j[field.key]).filter(Boolean).flatMap(v => field.many ? v.split(",").map(t => t.trim()) : [v]);
     // Un choix rapide est un texte, ou { name, about } pour ajouter une précision.
     const ready = (typeof field.quick === "function" ? field.quick() : field.quick ?? []).map(q => q.name ? q : { name: q });
-    // Avec la position : d'abord ce qui est tout près.
-    const near = here && field.near ? field.near(here, jump.object) : [];
-    const names = [...near, ...ready.filter(q => !near.some(n => n.name === q.name)), ...[...new Set(used)].filter(u => ![...near, ...ready].some(q => q.name === u) && !field.never?.test(u)).map(name => ({ name }))];
+    const names = [...ready, ...[...new Set(used)].filter(u => !ready.some(q => q.name === u) && !field.never?.test(u)).map(name => ({ name }))];
     whole = names.some(n => plain(n.name) === plain(typed));
-    // Sans rien taper, seulement les spots de la catégorie choisie.
-    if (field.type === "place" && (typed || !here)) names.push(...field.known.filter(k => (typed || !jump.object || k.object === jump.object) && !names.some(n => n.name === k.name)));
     const has = field.many ? input.value.split(",").map(t => plain(t).trim()) : [];
     const words = plain(typed).split(/[\s,'-]+/).filter(Boolean), same = plain(typed) === plain(value);
-    offers = names.filter(n => !has.includes(plain(n.name)) && (same && field.type !== "place" || words.every(w => plain(`${n.name} ${n.about ?? ""}`).split(/[\s,'-]+/).some(p => p.startsWith(w))))).slice(0, 6);
-    quick.innerHTML = offers.map((o, i) => `<button type="button" data-offer="${i}">${safe(o.name)}${o.about ? `<span>${safe(o.about)}</span>` : ""}</button>`).join("");
+    show(names.filter(n => !has.includes(plain(n.name)) && (same || words.every(w => plain(`${n.name} ${n.about ?? ""}`).split(/[\s,'-]+/).some(p => p.startsWith(w))))));
   }
   input?.addEventListener("input", () => { wrong.textContent = ""; suggest(); });
   suggest();
