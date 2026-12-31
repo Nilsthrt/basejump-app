@@ -70,14 +70,19 @@ function jumpList(section) {
   return `${count}<ol class="list">${items}</ol>`;
 }
 
+const WINGS = "basejump:wingsuit";
+const wingMode = () => { try { return localStorage.getItem(WINGS) === "oui"; } catch { return false; } };
+
 // `back` : hauteur à retrouver quand la page est redessinée. `from` : la page qui a ouvert la recherche, pour y revenir.
 function open(section, back = null, from = null) {
   const isObject = objects.includes(section), book = isObject || section.id === "sauts";
   const scene = scenes[section.id];
   const list = jumpList(section);
+  // La wingsuit n'apparaît dans Earth qu'avec au moins un saut noté « Wingsuit ».
+  const winged = section.id === "earth" && load().jumps.some(j => j.object === "earth" && j.flight === "Wingsuit");
   paint(scene);
   page.classList.toggle("scene", Boolean(scene));
-  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>${from?.title ?? "Accueil"}</button>${section.id === "sauts" && list ? `<button type="button" class="seek" aria-label="Rechercher un saut">${glass}</button>` : ""}${section.id === "earth" ? `<button type="button" class="wings" aria-label="Sauter en wingsuit" aria-pressed="false">${wingIcon}</button>` : ""}${section.id === "sauts" ? '<button type="button" class="add" aria-label="Ajouter un saut">+</button>' : ""}${section.id === "sauts" && list ? '<button type="button" class="trash" aria-label="Supprimer des sauts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>' : ""}<h1>${section.title}</h1>${list || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
+  page.innerHTML = `<button type="button" class="back"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>${from?.title ?? "Accueil"}</button>${section.id === "sauts" && list ? `<button type="button" class="seek" aria-label="Rechercher un saut">${glass}</button>` : ""}${winged ? `<button type="button" class="wings" aria-label="Mode wingsuit" aria-pressed="${wingMode()}">${wingIcon}</button>` : ""}${section.id === "sauts" ? '<button type="button" class="add" aria-label="Ajouter un saut">+</button>' : ""}${section.id === "sauts" && list ? '<button type="button" class="trash" aria-label="Supprimer des sauts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>' : ""}<h1>${section.title}</h1>${list || `<p class="empty">${section.empty}</p>`}${scene ? `<svg class="art" viewBox="0 232 390 612" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${scene.art}</svg>` : ""}`;
   page.classList.toggle("book", section.id === "sauts");
   page.classList.remove("picking");
   let startJumper;
@@ -93,7 +98,16 @@ function open(section, back = null, from = null) {
     }
     startJumper = hold => {
       const art = page.querySelector(".art"), jumper = addJumper(art, scene.jumper, scroller, hold), wings = page.querySelector(".wings");
-      if (wings) { const fly = addWingsuit(art, jumper, scroller); wings.onclick = () => fly(wings); }
+      if (!wings) return;
+      // Le mode reste choisi : tant qu'il est allumé, Earth s'ouvre en wingsuit.
+      const flight = addWingsuit(art, jumper, scroller);
+      wings.onclick = () => {
+        const on = !wingMode();
+        try { localStorage.setItem(WINGS, on ? "oui" : "non"); } catch {}
+        wings.setAttribute("aria-pressed", on);
+        on ? flight.play() : flight.stop();
+      };
+      if (hold && wingMode()) flight.play();
     };
   }
   home.hidden = true;

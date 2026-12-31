@@ -30,6 +30,8 @@ export const FIELDS = [
   { key: "place", name: "Lieu", type: "place", known, quick: () => spotOffers(), near: (here, object) => nearby(here, object), hint: "Spot ou autre lieu" },
   { key: "date", name: "Date", type: "date" },
   { key: "object", name: "Catégorie", type: "kind" },
+  // Un saut noté « Wingsuit » ouvre le mode wingsuit d'Earth. `only` : la question ne se pose que pour cette catégorie.
+  { key: "flight", name: "Vol", title: "Type de vol", zone: "details", type: "choice", of: ["Wingsuit", "Sans wingsuit"], only: "earth" },
   { key: "height", name: "Hauteur", zone: "chiffres", type: "metres", show: j => j.height && `${fr(j.height)}<small>m</small>` },
   { key: "time", name: "Chute", title: "Temps de chute", zone: "chiffres", type: "duration", show: j => j.time != null && duration(j.time).replace(/ (min|s)/g, "<small>$1</small>") },
   { key: "wind", name: "Vent", zone: "chiffres", type: "wind", show: j => j.wind && `${wind(j.wind).replace(" km/h", "")}<small>km/h</small>` },
@@ -146,7 +148,7 @@ export function openJump(id, host, { close } = {}) {
   };
   let cur = pane(0);
   const at = key => FIELDS.findIndex(f => f.key === key);
-  const lacks = jump => FIELDS.filter(f => f.type !== "kind" && jump[f.key] == null), missing = () => lacks(jump);
+  const lacks = jump => FIELDS.filter(f => f.type !== "kind" && jump[f.key] == null && (!f.only || f.only === jump.object)), missing = () => lacks(jump);
   const blank = { ...jump }; // le saut avant toute réponse
   let swiper = null, auto = {}, here = null;
 
@@ -192,7 +194,7 @@ export function openJump(id, host, { close } = {}) {
     // Seulement ce qui est rempli : le reste attend derrière « Ajouter des détails ».
     const zone = name => {
       const html = FIELDS.map((f, i) => {
-        const value = f.zone === name && shown(f, jump);
+        const value = f.zone === name && (!f.only || f.only === jump.object) && shown(f, jump);
         return value ? `<button type="button" data-field="${i}"><b>${value}</b><span>${f.name}</span></button>` : "";
       }).join("");
       return html && `<div class="${name}">${html}</div>`;
@@ -305,7 +307,7 @@ export function openJump(id, host, { close } = {}) {
 }
 
 // Copie de sauvegarde : un fichier que l'on range où l'on veut, et que l'on peut relire.
-const TEXTS = ["place", "launch", "slider", "pitch", "gear", "extras", "opening", "landing", "suit", "friends", "incident", "notes"];
+const TEXTS = ["place", "flight", "launch", "slider", "pitch", "gear", "extras", "opening", "landing", "suit", "friends", "incident", "notes"];
 function read(raw) {
   const data = JSON.parse(raw), ids = new Set(), numbers = new Set();
   if (data?.app !== "basejump" || !Array.isArray(data.jumps)) throw new Error();

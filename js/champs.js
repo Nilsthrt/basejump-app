@@ -199,6 +199,8 @@ export function guide(fields, { item, list, host, apply, done, ready, quit = () 
     let next = n + 1;
     // La hauteur vient d'être remplie par le spot : inutile de la redemander.
     while (fields[n].key === "place" && fields[next] && item()[fields[next].key] != null) next++;
+    // Le spot choisi peut changer la catégorie : les questions propres à une autre sont passées.
+    while (fields[next]?.only && fields[next].only !== item().object) next++;
     if (ok && fields[n].key === "place" && ready?.()) return done("");
     if (ok && !stop && next < fields.length) { past.push(n); step(next); } else done(ok ? "" : refused);
   }, { at: n + 1, of: fields.length, back: () => past.length ? step(past.pop()) : quit() });
@@ -218,7 +220,7 @@ export function modify(fields, { item, list, host, apply, done, remove, foot, ti
   let sure = false;
   const rows = (message = "") => {
     const top = box.querySelector(".rows")?.scrollTop ?? 0;
-    box.innerHTML = `<div class="top"><h1>${title()}</h1><button type="button" data-ok>OK</button></div><div class="rows">${fields.map((f, i) =>
+    box.innerHTML = `<div class="top"><h1>${title()}</h1><button type="button" data-ok>OK</button></div><div class="rows">${fields.map((f, i) => f.only && f.only !== item().object ? "" :
       `<button type="button" data-field="${i}"><span>${f.name}</span><b>${shown(f, item()) || "+"}</b></button>`).join("")}${remove ? `<button type="button" class="drop" data-delete>${sure ? remove.sure : remove.ask}</button>` : ""}</div>${foot ? "<div data-foot></div>" : ""}<p class="wrong" role="alert">${message}</p>`;
     box.querySelector(".rows").scrollTop = top;
     foot?.(box.querySelector("[data-foot]"));

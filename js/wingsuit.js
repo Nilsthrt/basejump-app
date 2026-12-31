@@ -132,7 +132,7 @@ const ROCK = "M190 342 246 384 266 456 322 502 306 596 358 650 336 750 280 844H3
 
 export const wingIcon = '<svg viewBox="0 0 48 40" aria-hidden="true"><path d="M24 11 5 9 1 14Q8 22 18 27L16 38Q24 34 32 38L30 27Q40 22 47 14L43 9z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M24 12V26M24 26 17 36M24 26 31 36M24 13 6 10.5M24 13 42 10.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="24" cy="6" r="4.6" fill="currentColor"/></svg>';
 
-// `jumper` : le bonhomme de la page, mis en pause le temps du vol. Renvoie de quoi lancer ou arrêter.
+// `jumper` : le bonhomme de la page, mis en pause le temps du vol. Renvoie de quoi lancer ou arrêter. La page a toujours au moins un saut.
 export function addWingsuit(art, jumper, scroller) {
   const root = document.createElementNS("http://www.w3.org/2000/svg", "g");
   const full = art.getAttribute("viewBox");
@@ -309,20 +309,21 @@ export function addWingsuit(art, jumper, scroller) {
     art.setAttribute("viewBox", full); root.remove();
     if (scroller) { scroller.style.opacity = scroller.style.pointerEvents = scroller.style.overflowY = ""; }
     jumper.resume(run);
-    button?.setAttribute("aria-pressed", "false");
+    art.removeEventListener("pointerdown", skip);
   }
-  let button = null;
-  return control => {
-    button = control;
-    if (time >= 0) return stop();
-    if (calm.matches) return;
+  // Un doigt sur le décor passe directement à la fin.
+  const skip = () => stop();
+  function play() {
+    if (time >= 0 || calm.matches) return;
+    art.addEventListener("pointerdown", skip);
     if (scroller) { scroller.scrollTop = scroller.scrollHeight; scroller.style.pointerEvents = "none"; scroller.style.overflowY = "hidden"; }
-    touch = jumper.touch() ?? { x: 176, y: 780 };
+    touch = jumper.touch();
     // Plus l'écran est court, plus il revient haut : il garde toujours la même hauteur sous voile.
     lift = touch.y - 23 * SIZE - 72 - (high0 + sink * FREE);
     sail = simulate(lane, touch.x, 1, SAIL);
     jumper.pause(); art.append(root);
-    time = 0; before = 0; button.setAttribute("aria-pressed", "true");
+    time = 0; before = 0;
     frame = requestAnimationFrame(draw);
-  };
+  }
+  return { play, stop() { if (time >= 0) stop(); } };
 }
