@@ -7,6 +7,7 @@ import { offers, readItems, asPitch } from "./materiel.js";
 import { load, save } from "./store.js";
 import { REPO, state, connect, disconnect, fetchCopy, adopted, fetchMedias, problem } from "./sauvegarde.js";
 import { zip, unzip } from "./zip.js";
+import { compare } from "./comparer.js";
 import { spots } from "./spots.js";
 import { details } from "./details.js";
 import { scenes } from "./scenes.js";
@@ -29,6 +30,7 @@ const known = spots.flatMap(s => {
 // En wingsuit, Earth pose ses propres questions. `fits` : le champ existe pour ce saut. `ask` : on le demande.
 const flies = j => j.object === "earth" && j.flight === "Wingsuit", walks = j => !flies(j);
 const FLIGHT = ["flight", "wing", "air", "distance", "drop", "speed", "track", "line", "path", "openAt"];
+const flown = () => load().jumps.filter(j => flies(j) && j.track);
 const glide = j => j.distance && j.drop ? fr(Math.round(j.distance / j.drop * 10) / 10) : "";
 // Les données du carnet papier. `zone` : place sur la page. L'ordre est celui de la saisie pas à pas.
 export const FIELDS = [
@@ -240,7 +242,7 @@ export function openJump(id, host, { close } = {}) {
     const wing = flies(jump) && !jump.wing ? '<p class="wing">Wingsuit</p>' : "";
     body.innerHTML = `<div class="head"><button type="button" data-field="${at("number")}"><h1>Saut n°\u00a0${jump.number}</h1></button>${jump.date ? `<button type="button" data-field="${at("date")}">${day(jump.date)}</button>` : ""}</div>
       <button type="button" class="spot${jump.place ? "" : " void"}" data-field="${at("place")}">${jump.place ? safe(jump.place) : "Ajouter le lieu"}</button>
-      ${wing}${zone("chiffres")}${zone("vol")}${flies(jump) && jump.track ? `<button type="button" class="trace" data-field="${at("track")}">${drawTrack(jump.track)}${jump.track.arc ? `<span><i></i>Arc de départ\u00a0: ${fr(jump.track.arc)}\u00a0m</span>` : ""}</button>` : ""}${zone("details")}
+      ${wing}${zone("chiffres")}${zone("vol")}${flies(jump) && jump.track ? `<button type="button" class="trace" data-field="${at("track")}">${drawTrack(jump.track)}${jump.track.arc ? `<span><i></i>Arc de départ\u00a0: ${fr(jump.track.arc)}\u00a0m</span>` : ""}</button>${!fresh && flown().length > 1 ? '<button type="button" class="more" data-compare>Comparer à un autre vol</button>' : ""}` : ""}${zone("details")}
       ${jump.incident ? `<button type="button" class="story incident" data-field="${at("incident")}"><b>Incidents</b><span>${safe(jump.incident)}</span></button>` : ""}
       ${jump.notes ? `<button type="button" class="story" data-field="${at("notes")}"><span>${safe(jump.notes)}</span></button>` : ""}
       <div data-medias></div>
@@ -258,6 +260,7 @@ export function openJump(id, host, { close } = {}) {
     else if (b.dataset.field) edit(FIELDS[b.dataset.field], jump, data.jumps, host, change => draw(apply(change) ? "" : refused));
     else if ("fill" in b.dataset) guide([...missing()].sort((a, c) => (c.key === "place") - (a.key === "place")), tools);
     else if ("modify" in b.dataset) modify(FIELDS, { ...tools, remove: fresh ? null : { ask: "Supprimer ce saut", now: drop } });
+    else if ("compare" in b.dataset) compare(host, jump, flown());
     else if ("keep" in b.dataset) { keep = b.getAttribute("aria-pressed") !== "true"; draw(); }
     else if ("hold" in b.dataset) draw(rememberSpot(jump) ? "Ce spot est retenu." : refused);
     else if ("save" in b.dataset) {

@@ -102,13 +102,15 @@ export function tidyTrack(track) {
 }
 
 // La carte vue du dessus, puis le vol vu de côté. `mountTrack` dessine la carte une fois la page en place.
-export const drawTrack = track => `${track.plan ? '<div class="plan"><canvas role="img" aria-label="Le vol sur la carte"></canvas><small hidden>© OpenStreetMap, OpenMapTiles, OpenFreeMap. Relief : Mapzen, EU-DEM, SRTM</small></div>' : ""}${side(track)}`;
-export function mountTrack(root, track) {
+export const planHtml = '<div class="plan"><canvas role="img" aria-label="Le vol sur la carte"></canvas><small hidden>© OpenStreetMap, OpenMapTiles, OpenFreeMap. Relief : Mapzen, EU-DEM, SRTM</small></div>';
+export const drawTrack = track => `${track.plan ? planHtml : ""}${side(track)}`;
+// `other` : un second vol, en orange, pour comparer.
+export function mountTrack(root, track, other) {
   const canvas = root.querySelector(".plan canvas");
   if (!canvas || !track?.plan) return;
-  const ctx = canvas.getContext("2d"), credit = root.querySelector(".plan small"), color = palette(false), k0 = Math.cos(track.from[0] * RAD) * 40075016;
-  const x0 = px(track.from[1]), y0 = py(track.from[0]), way = track.plan.map(([x, y]) => [x0 + x / k0, y0 - y / k0]);
-  const xs = way.map(p => p[0]), ys = way.map(p => p[1]), box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  const ctx = canvas.getContext("2d"), credit = root.querySelector(".plan small"), color = palette(false);
+  const place = ({ from, plan }) => { const k = Math.cos(from[0] * RAD) * 40075016; return plan.map(([x, y]) => [px(from[1]) + x / k, py(from[0]) - y / k]); };
+  const way = place(track), second = other ? place(other) : [], xs = [...way, ...second].map(p => p[0]), ys = [...way, ...second].map(p => p[1]), box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   let timer = 0, W = 0, H = 0, dpr = 1;
   // Le monde entier ici : on vole aussi hors de la zone de Spots.
   const map = detailMap((wait = 30) => { if (!timer) timer = setTimeout(() => { timer = 0; draw(); }, wait); }, { x0: 0, x1: 1, y0: 0, y1: 1 });
@@ -119,7 +121,7 @@ export function mountTrack(root, track) {
     const made = map.paint(ctx, view, W, H, dpr, color, true);
     credit.hidden = !made.any;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.lineJoin = ctx.lineCap = "round";
-    const at = p => [(p[0] - view.x) * view.k + W / 2, (p[1] - view.y) * view.k + H / 2], line = way.map(at);
+    const at = p => [(p[0] - view.x) * view.k + W / 2, (p[1] - view.y) * view.k + H / 2], line = way.map(at), line2 = second.map(at);
     // Quelques sommets et villages, jamais sur le vol.
     const taken = [[0, H - 16, W, H]], family = getComputedStyle(document.body).fontFamily;
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.strokeStyle = "#ffcb8c"; ctx.lineWidth = 3;
@@ -129,14 +131,15 @@ export function mountTrack(root, track) {
       const [x, y] = at([n.x, n.y]), peak = n.kind === "peak", ty = y + (peak ? 11 : 0);
       ctx.font = `600 12px ${family}`;
       const w = ctx.measureText(n.text).width / 2 + 4;
-      if (x - w < 0 || x + w > W || y < 8 || ty + 9 > H || taken.some(t => t[0] < x + w && t[2] > x - w && t[1] < ty + 9 && t[3] > y - 9) || line.some(p => p[0] > x - w - 6 && p[0] < x + w + 6 && p[1] > y - 14 && p[1] < ty + 14)) continue;
+      if (x - w < 0 || x + w > W || y < 8 || ty + 9 > H || taken.some(t => t[0] < x + w && t[2] > x - w && t[1] < ty + 9 && t[3] > y - 9) || [...line, ...line2].some(p => p[0] > x - w - 6 && p[0] < x + w + 6 && p[1] > y - 14 && p[1] < ty + 14)) continue;
       taken.push([x - w, y - 9, x + w, ty + 9]); count++;
       ctx.fillStyle = color.ink; ctx.strokeText(n.text, x, ty); ctx.fillText(n.text, x, ty);
       if (peak) { ctx.beginPath(); ctx.moveTo(x - 4, y + 3); ctx.lineTo(x, y - 4); ctx.lineTo(x + 4, y + 3); ctx.closePath(); ctx.fill(); }
     }
-    const trail = (paint, wide) => { ctx.strokeStyle = paint; ctx.lineWidth = wide; ctx.beginPath(); line.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.stroke(); };
-    trail("#fff6e6", 8); trail(color.ink, 4);
+    const trail = (paint, wide, line) => { ctx.strokeStyle = paint; ctx.lineWidth = wide; ctx.beginPath(); line.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.stroke(); };
+    trail("#fff6e6", 8, line); if (other) { trail("#fff6e6", 8, line2); trail(color.main, 4, line2); } trail(color.ink, 4, line);
     const dot = ([x, y], paint, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = paint; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff6e6"; ctx.stroke(); };
+    if (other) { dot(line2[0], color.main, 6); dot(line2.at(-1), color.main, 6); dot(line[0], color.ink, 6); return dot(line.at(-1), color.ink, 6); }
     dot(line[0], color.ink, 6);
     const bend = track.arc ? track.path.findIndex((p, i) => i && p[1] >= track.arc) : -1;
     if (bend > 0) dot(line[bend], color.main, 6);

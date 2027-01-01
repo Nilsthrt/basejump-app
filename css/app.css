@@ -522,3 +522,30 @@ body{background:var(--sky)}
 .file{position:relative;display:grid;place-items:center;min-height:60px;margin:14px 0 8px;border:2px solid var(--ink);font-weight:600}
 .file:active{background:var(--signal);color:var(--dark)}
 .edit .file input{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0}
+/* Comparer deux vols */
+.comparer{gap:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}
+.comparer>*{flex:none}
+.comparer h1{margin:4px 0 10px}
+.comparer i{display:inline-block;flex:none;width:13px;height:13px;border-radius:50%;background:var(--ink)}
+.comparer i.b{background:var(--signal)}
+.pairs>*{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;margin:0;text-align:left;font-size:16px}
+.pairs span{flex:1;min-width:0;color:var(--soft);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pairs em{font-style:normal;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.zooms{display:grid;grid-template-columns:1fr 1fr;margin-top:10px;border:2px solid var(--ink)}
+.zooms button{min-height:44px;font-weight:600;text-align:center}
+.zooms [aria-pressed=true]{background:var(--ink);color:var(--sky)}
+.comparer .trace svg{max-height:38vh}
+.comparer .hint{margin:2px 0 14px;color:var(--soft);font-size:13px;line-height:1.35}
+.comparer table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.comparer th,.comparer td{padding:9px 0;border-bottom:1px solid var(--ink);text-align:right;font-weight:400;white-space:nowrap}
+.comparer thead th{border-bottom-width:2px;color:var(--soft);font-size:14px}
+.comparer tbody th{text-align:left;color:var(--soft);font-size:15px}
+.comparer td{font-weight:700;font-size:17px}
+.comparer td:last-child{width:22%;color:var(--soft);font-weight:500;font-size:15px}
+.comparer .plan{margin-top:18px}
+.comparer h2{margin:22px 0 4px;font-size:22px}
+.trend{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;padding:8px 0}
+.trend h3{margin:0;font-size:16px}
+.trend span{color:var(--soft);font-size:14px}
+.trend svg{width:100%;margin-top:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
