@@ -28,10 +28,16 @@ const each = (owner, run) => work("readwrite", (infos, files) => {
   infos.index("owner").openCursor(owner).onsuccess = event => { const c = event.target.result; if (c) { run(c, files); c.continue(); } };
 });
 const quiet = promise => promise.catch(error => console.warn("Photos et vidéos", error));
-export const dropMedias = owner => { known.delete(owner); return quiet(each(owner, (c, files) => { files.delete(c.value.id); c.delete(); })); };
-export const moveMedias = (from, to) => { known.delete(from); known.delete(to); return quiet(each(from, c => c.update({ ...c.value, owner: to }))); };
+// Ce que Nils supprime ici doit aussi partir de la sauvegarde. Noté à part : une mémoire vidée par l'iPhone n'efface rien en ligne.
+const GONE = "basejump:medias-supprimes";
+export const goneMedias = () => { try { return JSON.parse(localStorage.getItem(GONE)) ?? []; } catch { return []; } };
+export const forgetGone = ids => { try { localStorage.setItem(GONE, JSON.stringify(goneMedias().filter(id => !ids.includes(id)))); } catch {} };
+const bury = ids => { if (ids.length) try { localStorage.setItem(GONE, JSON.stringify([...new Set([...goneMedias(), ...ids])])); } catch {} };
+const moved = () => dispatchEvent(new Event("basejump-saved"));
+export const dropMedias = async owner => { known.delete(owner); const ids = []; await quiet(each(owner, (c, files) => { ids.push(c.value.id); files.delete(c.value.id); c.delete(); })); bury(ids); moved(); };
+export const moveMedias = (from, to) => { known.delete(from); known.delete(to); return quiet(each(from, c => c.update({ ...c.value, owner: to }))).then(moved); };
 // Un nouveau saut pas encore enregistré : ses photos restent un brouillon.
-export const keepMedias = owner => quiet(each(owner, c => { const { draft, ...info } = c.value; if (draft) c.update(info); }));
+export const keepMedias = owner => quiet(each(owner, c => { const { draft, ...info } = c.value; if (draft) c.update(info); })).then(moved);
 export const sweepDrafts = () => quiet(work("readwrite", (infos, files) => {
   infos.openCursor().onsuccess = event => { const c = event.target.result; if (c) { if (c.value.draft) { files.delete(c.value.id); c.delete(); } c.continue(); } };
 }));
@@ -43,6 +49,21 @@ export const countMedias = async owners => words((await Promise.all(owners.map(l
 export async function allMedias() {
   const all = await work("readonly", infos => infos.getAll()), mo = all.reduce((n, m) => n + m.size, 0) / 1e6;
   return all.length ? `${words(all)}, ${mo < 1000 ? `${Math.max(1, Math.round(mo))} Mo` : `${(mo / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Go`}` : "";
+}
+
+// --- Pour les sauvegardes : tout ce qui est gardé, sauf les brouillons
+export const mediaInfos = async () => (await work("readonly", infos => infos.getAll())).filter(m => !m.draft);
+export const mediaFile = id => work("readonly", (_, files) => files.get(id));
+const ENDS = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" };
+export const fileName = (m, type) => `medias/${m.id}.${ENDS[type.split(";")[0]] ?? (m.video ? "mp4" : "jpg")}`;
+// Relit la liste d'une sauvegarde : seulement des entrées bien formées.
+export const readInfos = list => (Array.isArray(list) ? list : []).filter(m => /^media-[\w-]{1,60}$/.test(m?.id) && typeof m.owner === "string" && /^(saut|spot):./.test(m.owner) && Number.isFinite(m.added) && typeof m.file === "string" && /^medias\/[\w.-]+$/.test(m.file) && /^(image|video)\//.test(m.type));
+// Remet une photo ou une vidéo à sa place. La miniature est refaite.
+export async function putMedia({ id, owner, added, type }, blob) {
+  const file = blob.type === type ? blob : blob.slice(0, blob.size, type), video = type.startsWith("video/"), thumb = await glance(file, video).catch(() => "");
+  await work("readwrite", (infos, files) => { files.put(file, id); infos.put({ id, owner, added, size: file.size, video, thumb }); });
+  forgetGone([id]);
+  await list(owner); refresh(owner);
 }
 
 // --- Préparer un fichier choisi
@@ -63,22 +84,24 @@ function square(source, w, h) {
   c.getContext("2d").drawImage(source, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 240, 240);
   return c.toDataURL("image/jpeg", 0.75);
 }
+async function glance(file, video) {
+  const url = URL.createObjectURL(file);
+  try {
+    if (!video) { const image = new Image(), loaded = wait(image, "load", 20000); image.src = url; await loaded; return square(image, image.naturalWidth, image.naturalHeight); }
+    const v = document.createElement("video");
+    try {
+      v.muted = v.playsInline = true; v.preload = "auto"; v.src = url; v.load();
+      if (v.readyState < 2) await wait(v, "loadeddata", 8000);
+      const sought = wait(v, "seeked", 4000); v.currentTime = Math.min(0.3, (v.duration || 1) / 2); await sought;
+      return square(v, v.videoWidth, v.videoHeight);
+    } finally { v.removeAttribute("src"); v.load(); }
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
 async function prepare(file) {
   const video = file.type.startsWith("video/"), url = URL.createObjectURL(file);
   try {
-    if (video) {
-      const v = document.createElement("video");
-      let thumb = "";
-      // Sans miniature, la vidéo est gardée quand même.
-      try {
-        v.muted = v.playsInline = true; v.preload = "auto"; v.src = url; v.load();
-        if (v.readyState < 2) await wait(v, "loadeddata", 8000);
-        const sought = wait(v, "seeked", 4000); v.currentTime = Math.min(0.3, (v.duration || 1) / 2); await sought;
-        thumb = square(v, v.videoWidth, v.videoHeight);
-      } catch {}
-      v.removeAttribute("src"); v.load();
-      return { video, thumb, blob: file };
-    }
+    // Sans miniature, la vidéo est gardée quand même.
+    if (video) return { video, thumb: await glance(file, true).catch(() => ""), blob: file };
     const image = new Image(), loaded = wait(image, "load", 20000);
     image.src = url; await loaded;
     const w = image.naturalWidth, h = image.naturalHeight, big = canvas(image, w, h, 2560);
@@ -132,7 +155,7 @@ export function mountMedias(el, owner, host, { draft = false, changed } = {}) {
       } catch (error) { if (error?.name === "QuotaExceededError") { full = true; break; } console.warn("Ajout impossible", error); bad++; }
       busy.set(owner, busy.get(owner) - 1); refresh(owner);
     }
-    busy.delete(owner);
+    busy.delete(owner); if (!draft) moved();
     message = full ? "Plus assez de place sur le téléphone pour tout garder." : bad ? `${bad > 1 ? `${bad} fichiers n'ont` : "Un fichier n'a"} pas pu être ajouté${bad > 1 ? "s" : ""}.` : "";
     refresh(owner); draw();
   };
@@ -173,7 +196,7 @@ function view(owner, at, host) {
     else if ("drop" in b.dataset) {
       if (!sure) { sure = true; b.textContent = "Oui, supprimer"; return; }
       const id = known.get(owner)[at].id;
-      try { await work("readwrite", (infos, files) => { infos.delete(id); files.delete(id); }); await list(owner); refresh(owner); show(); } catch { show("Le téléphone n'a pas pu supprimer."); }
+      try { await work("readwrite", (infos, files) => { infos.delete(id); files.delete(id); }); bury([id]); moved(); await list(owner); refresh(owner); show(); } catch { show("Le téléphone n'a pas pu supprimer."); }
     } else if ("share" in b.dataset && file) {
       if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file] }).catch(error => { if (error.name !== "AbortError" && box.isConnected) box.querySelector(".wrong").textContent = "Le partage n'a pas marché. Réessaie."; });
       else { const a = document.createElement("a"); a.href = url; a.download = file.name; a.click(); }

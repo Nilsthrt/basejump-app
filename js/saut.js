@@ -2,10 +2,11 @@
 import { objects, kinds } from "./sections.js";
 import { tint, tinted, safe, day, today, arrow, fr, refused, overlay, edit, guide, modify, shown } from "./champs.js";
 import { STAYS, presetFor, rememberSpot, dropAutoSpots, spotOffers, readSpots, readPins, followPlace, nearby, pinNew } from "./messpots.js";
-import { mountMedias, dropMedias, keepMedias, sweepDrafts, countMedias, allMedias } from "./medias.js";
+import { mountMedias, dropMedias, keepMedias, sweepDrafts, countMedias, allMedias, mediaInfos, mediaFile, fileName, readInfos, putMedia } from "./medias.js";
 import { offers, readItems, asPitch } from "./materiel.js";
 import { load, save } from "./store.js";
-import { REPO, state, connect, disconnect, fetchCopy, adopted } from "./sauvegarde.js";
+import { REPO, state, connect, disconnect, fetchCopy, adopted, fetchMedias, problem } from "./sauvegarde.js";
+import { zip, unzip } from "./zip.js";
 import { spots } from "./spots.js";
 import { details } from "./details.js";
 import { scenes } from "./scenes.js";
@@ -392,33 +393,81 @@ function askKey(host, done) {
 
 const LAST = "basejump:copie", moment = iso => new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 export function openSettings(host) {
-  let waiting = null, sha = null, medias = "", sure = false;
+  // `parcel` : photos et vidéos de la copie choisie. `full` : copie complète prête à ranger. `busy` : travail en cours.
+  let waiting = null, sha = null, medias = "", sure = false, parcel = null, full = null, busy = "";
+  const many = (n, one, more) => `${n} ${n > 1 ? more : one}`, mass = size => size < 1e9 ? `${Math.max(1, Math.round(size / 1e6))} Mo` : `${fr(Math.round(size / 1e8) / 10)} Go`;
+  const online = m => {
+    if (!m) return "";
+    const all = (m.sent ?? 0) + (m.left ?? 0), lines = [];
+    if (m.error) lines.push(m.error);
+    else if (m.left) lines.push(`Photos et vidéos\u00a0: ${m.sent} sur ${all} en ligne, envoi en cours…`);
+    else if (m.sent) lines.push(`Photos et vidéos\u00a0: ${m.sent > 1 ? `les ${m.sent} sont` : "1"} en ligne.`);
+    if (m.heavy) lines.push(`${many(m.heavy, "vidéo dépasse 25 Mo et reste", "vidéos dépassent 25 Mo et restent")} hors ligne\u00a0: mets-${m.heavy > 1 ? "les" : "la"} dans une copie complète.`);
+    return lines.map(l => `<p>${l}</p>`).join("");
+  };
   const { box, end } = overlay(host, "copie", "");
   const s = n => `${n} saut${n > 1 ? "s" : ""}`;
   const draw = (message = "") => {
-    const count = load().jumps.length, auto = state();
+    const held = load().jumps.length, auto = state();
     let last = null; try { last = localStorage.getItem(LAST); } catch {}
     box.innerHTML = `<div class="top"><button type="button" class="back">${arrow}Accueil</button></div><h1>Réglages</h1>
-      ${waiting ? `<p>Ton carnet actuel sera remplacé par cette copie.</p><button type="button" class="keep" data-yes>Remplacer mes ${s(count)} par les ${s(waiting.jumps.length)} de la copie</button><button type="button" class="keep line" data-no>Annuler</button>` : `
-      <h2>Sauvegarde automatique</h2><p>${!auto ? "Après chaque changement, ton carnet part dans un dépôt GitHub privé, comme pour HÉRITAGE." : auto.error ? auto.error : auto.date ? `À jour, le ${moment(auto.date)}.` : "Premier envoi en cours…"}</p>
+      ${waiting ? `<p>Ton carnet actuel sera remplacé par cette copie.${parcel?.length ? ` Ses ${parcel.length > 1 ? `${parcel.length} photos et vidéos s'ajouteront` : "photo ou vidéo s'ajoutera"} à celles de l'app.` : ""}</p><button type="button" class="keep" data-yes>Remplacer mes ${s(held)} par les ${s(waiting.jumps.length)} de la copie</button><button type="button" class="keep line" data-no>Annuler</button>` : `
+      <h2>Sauvegarde automatique</h2><p>${!auto ? "Après chaque changement, ton carnet part dans un dépôt GitHub privé, comme pour HÉRITAGE." : auto.error ? auto.error : auto.date ? `À jour, le ${moment(auto.date)}.` : "Premier envoi en cours…"}</p>${auto ? online(auto.medias) : ""}
+      ${auto?.medias?.away ? `<button type="button" class="keep" data-fetch${busy ? " disabled" : ""}>Récupérer ${many(auto.medias.away, "photo ou vidéo", "photos et vidéos")}</button>` : ""}
       ${auto ? `<button type="button" class="keep${auto.ahead ? "" : " line"}" data-get>Récupérer la copie en ligne</button><button type="button" class="more quiet" data-off>${sure ? "Oui, désactiver" : "Désactiver"}</button>` : '<button type="button" class="keep" data-on>Activer</button>'}
       <h2>Copie sur l'iPhone</h2><p>${last ? `Dernière copie le ${moment(last)}.` : "Un fichier à ranger dans Fichiers ou iCloud Drive."}</p>
-      <button type="button" class="keep line" data-out>Enregistrer une copie</button><label class="more quiet">Relire une copie<input type="file" accept=".json,application/json"></label>
-      <p class="weight">${medias ? `Dans l'app : ${medias}. ` : ""}Les photos et vidéos ne sont dans aucune des deux sauvegardes : garde les originaux dans Photos.</p>`}
-      <p class="wrong" role="alert">${message}</p>`;
+      <button type="button" class="keep line" data-out>Copie du carnet seul</button>${medias ? `<button type="button" class="keep${full ? "" : " line"}" data-full${busy ? " disabled" : ""}>${full ? `Ranger la copie complète, ${mass(full.size)}` : "Copie complète, avec photos et vidéos"}</button>` : ""}<label class="more quiet">Relire une copie<input type="file" accept=".json,.zip,application/json,application/zip"></label>
+      <p class="weight">${medias ? `Dans l'app\u00a0: ${medias}. Garde quand même tes originaux dans Photos.` : ""}</p>`}
+      <p class="wrong" role="alert">${message || busy}</p>`;
     box.querySelector("input")?.addEventListener("change", async event => {
-      try { waiting = read(await event.target.files[0].text()); sha = null; draw(); }
-      catch { waiting = null; draw("Ce fichier n'est pas une copie du carnet. Rien n'a changé."); }
+      const [chosen] = event.target.files;
+      try {
+        parcel = null;
+        if (/\.zip$/i.test(chosen.name)) {
+          const files = await unzip(chosen), list = readInfos(JSON.parse(await files.get("medias.json").text()).medias).filter(m => files.has(m.file));
+          waiting = read(await files.get("carnet.json").text()); parcel = list.map(m => [m, files.get(m.file)]);
+        } else waiting = read(await chosen.text());
+        sha = null; draw();
+      } catch { waiting = parcel = null; draw("Ce fichier n'est pas une copie du carnet. Rien n'a changé."); }
     });
   };
-  const live = () => { if (!box.isConnected) removeEventListener("basejump-sauvegarde", live); else if (!waiting && !sure) draw(box.querySelector(".wrong").textContent); };
+  // Confie un fichier à l'iPhone : feuille de partage, sinon téléchargement.
+  async function hand(file, words) {
+    const done = message => { try { localStorage.setItem(LAST, new Date().toISOString()); } catch {} full = null; draw(message); };
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); done(words); } catch (error) { if (error.name !== "AbortError") draw("La copie n'a pas pu partir. Réessaie."); }
+    } else {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000); done("Copie téléchargée.");
+    }
+  }
+  const count = () => allMedias().then(text => { if (box.isConnected && text !== medias) { medias = text; if (!waiting) draw(busy ? "" : box.querySelector(".wrong").textContent); } }, () => {});
+  const live = () => { if (!box.isConnected) removeEventListener("basejump-sauvegarde", live); else if (!waiting && !sure && !busy) draw(box.querySelector(".wrong").textContent); };
   addEventListener("basejump-sauvegarde", live);
   box.addEventListener("click", async event => {
     const b = event.target.closest("button");
     if (!b) return;
     if ("on" in b.dataset) askKey(host, () => draw());
     else if ("off" in b.dataset) { if (sure) disconnect(); sure = !sure; draw(); }
-    else if ("no" in b.dataset) { waiting = null; draw(); }
+    else if ("no" in b.dataset) { waiting = parcel = null; draw(); }
+    else if ("fetch" in b.dataset) {
+      const say = text => { busy = text; if (box.isConnected) draw(); };
+      say("Récupération…");
+      try { const n = await fetchMedias((i, all) => say(`Récupération ${i + 1} sur ${all}…`)); busy = ""; if (box.isConnected) draw(n > 1 ? `${n} photos et vidéos récupérées.` : "C'est récupéré."); }
+      catch (error) { busy = ""; if (box.isConnected) draw(error.name === "QuotaExceededError" ? "Plus assez de place sur le téléphone." : error.status ? problem(error) : "La récupération s'est arrêtée. Réessaie, elle reprendra où elle en était."); }
+      count();
+    } else if ("full" in b.dataset) {
+      if (full) return hand(full, "La copie complète est rangée.");
+      busy = "Préparation…"; draw();
+      try {
+        const infos = await mediaInfos(), files = [], list = [];
+        for (const m of infos) { const blob = await mediaFile(m.id); if (!blob) continue; const type = blob.type || (m.video ? "video/mp4" : "image/jpeg"), file = fileName(m, type); files.push([file, blob]); list.push({ id: m.id, owner: m.owner, added: m.added, size: blob.size, type, file }); }
+        const text = data => new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
+        const pack = await zip([["carnet.json", text({ app: "basejump", ...load() })], ["medias.json", text({ medias: list })], ...files], n => { busy = `Préparation ${Math.min(n, files.length)} sur ${files.length}…`; const say = box.querySelector(".wrong"); if (say) say.textContent = busy; });
+        full = new File([pack], `BASE complet ${today()}.zip`, { type: "application/zip" }); busy = "";
+        if (box.isConnected) draw("Elle est prête. Touche le bouton pour la ranger dans Fichiers.");
+      } catch (error) { busy = ""; if (box.isConnected) draw(error.message === "trop lourd" ? "Plus de 4 Go : trop lourd pour un seul fichier." : "La copie n'a pas pu être préparée. Réessaie."); }
+    }
     else if ("get" in b.dataset) {
       b.disabled = true;
       const copy = await fetchCopy();
@@ -427,20 +476,20 @@ export function openSettings(host) {
       try { waiting = read(copy.text); sha = copy.sha; draw(); } catch { draw("La copie en ligne est illisible. Rien n'a changé."); }
     } else if ("out" in b.dataset) {
       const name = `BASE carnet ${today()}.json`, file = new File([JSON.stringify({ app: "basejump", ...load() }, null, 1)], name, { type: "application/json" });
-      const done = message => { try { localStorage.setItem(LAST, new Date().toISOString()); } catch {} draw(message); };
-      if (navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); done("Copie prête."); } catch (error) { if (error.name !== "AbortError") draw("La copie n'a pas pu partir. Réessaie."); }
-      } else {
-        const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 10000); done("Copie téléchargée.");
-      }
+      hand(file, "Copie prête.");
     } else if ("yes" in b.dataset) {
       try { save(waiting); } catch { return draw("Le téléphone n'a pas pu enregistrer. Rien n'a changé."); }
       if (sha) adopted(sha);
-      waiting = sha = null; draw("Carnet remplacé.");
+      const all = parcel ?? [];
+      waiting = sha = parcel = null; full = null;
+      let n = 0, lost = 0;
+      for (const [m, blob] of all) { busy = `Carnet remplacé. Photos et vidéos ${++n} sur ${all.length}…`; if (box.isConnected) draw(); try { await putMedia(m, blob); } catch (error) { console.warn("Photo non remise", error); lost++; } }
+      busy = ""; if (all.length) dispatchEvent(new Event("basejump-saved"));
+      if (box.isConnected) draw(lost ? `Carnet remplacé, mais ${many(lost, "photo ou vidéo n'a pas pu revenir", "photos et vidéos n'ont pas pu revenir")}.` : all.length ? "Carnet, photos et vidéos remis en place." : "Carnet remplacé.");
+      count();
     } else end();
   });
   draw();
-  allMedias().then(text => { if (text && box.isConnected) { medias = text; if (!waiting) draw(box.querySelector(".wrong").textContent); } }, () => {});
+  count();
   box.querySelector(".back").focus({ preventScroll: true });
 }
